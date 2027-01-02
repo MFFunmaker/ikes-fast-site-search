@@ -2,6 +2,7 @@
 
 namespace IkesFastSiteSearch\Indexing\Infrastructure;
 
+use Closure;
 use IkesFastSiteSearch\Indexing\Application\Contracts\Field;
 use WP_Block_Type_Registry;
 
@@ -88,13 +89,22 @@ final readonly class ShownText {
 	}
 
 	/**
-	 * @param array<int, array<string, scalar>> $posts HTML or plain text by post ID and field name.
+	 * @param array<int, array<string, scalar>>     $posts HTML or plain text by post ID and field name.
+	 * @param array<int, Closure(string): string>   $built By post ID, what makes of the content of a page builder's post what visitors see
+	 *     of it.
 	 *
 	 * @return iterable<int, array{array<string, string>, bool}> By post ID: plain text by field name, and whether that is all
 	 *     of it.
 	 */
-	public function of( array $posts ): iterable {
-		$unfinished = array_filter( array_map( $this->with_more( ... ), $posts ) );
+	public function of( array $posts, array $built = array() ): iterable {
+		$built      = array_filter( $built, fn ( int $post_id ) => isset( $posts[ $post_id ][ Field::CONTENT ] ), ARRAY_FILTER_USE_KEY );
+		$unfinished = array_map( $this->with_more( ... ), $posts );
+
+		foreach ( array_keys( $built ) as $post_id ) {
+			$unfinished[ $post_id ][ Field::CONTENT ] = (string) $posts[ $post_id ][ Field::CONTENT ];
+		}
+
+		$unfinished = array_filter( $unfinished );
 		$long       = array_filter( $posts, fn ( array $fields ) => array_sum( array_map( strlen( ... ), $fields ) ) > self::LONG );
 		// Those that may end PHP, in the order of the posts, and whether they are printed.
 		$risky  = array_fill_keys( array_keys( $unfinished ), true ) + array_fill_keys( array_keys( $long ), false );
@@ -116,10 +126,15 @@ final readonly class ShownText {
 					$html   = array();
 				}
 
-				$printed = $html ? $this->printer?->print( $post_id, $html ) : null;
+				$printed = $html ? $this->printer?->print( $post_id, $html, $built[ $post_id ] ?? null ) : null;
 
 				foreach ( $fields as $name => $value ) {
-					$fields[ $name ] = isset( $html[ $name ] ) ? $this->text( $html[ $name ], $printed[ $name ] ?? null ) : $this->stored->of( (string) $value );
+					$fields[ $name ] = match ( true ) {
+						! isset( $html[ $name ] ) => $this->stored->of( (string) $value ),
+						// Nothing in the content says which parts of it are hidden.
+						$name === Field::CONTENT && isset( $built[ $post_id ] ) => $this->printed->of( $printed[ $name ] ?? null ),
+						default => $this->text( $html[ $name ], $printed[ $name ] ?? null ),
+					};
 				}
 
 				yield $post_id => array( self::shortened( $fields ), $this->printer !== null || ! isset( $risky[ $post_id ] ) );

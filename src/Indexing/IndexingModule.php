@@ -22,6 +22,7 @@ use IkesFastSiteSearch\Indexing\Infrastructure\ChangeNotes;
 use IkesFastSiteSearch\Indexing\Infrastructure\MembersOnly;
 use IkesFastSiteSearch\Indexing\Infrastructure\OptionIndexStates;
 use IkesFastSiteSearch\Indexing\Infrastructure\OptionSelections;
+use IkesFastSiteSearch\Indexing\Infrastructure\PageBuilders;
 use IkesFastSiteSearch\Indexing\Infrastructure\PrintedNames;
 use IkesFastSiteSearch\Indexing\Infrastructure\Tables;
 use IkesFastSiteSearch\Indexing\Infrastructure\WordPressCorpus;
@@ -188,6 +189,21 @@ final class IndexingModule {
 
 		try {
 			return ( new MembersOnly( $this->database(), $GLOBALS['wpdb'] ) )->among( $post_ids );
+		} catch ( DatabaseError ) {
+			return $post_ids;
+		}
+	}
+
+	/**
+	 * Elementor lets WordPress make excerpts from a text that has all parts of its layout, also those that only some people see.
+	 *
+	 * @param list<int> $post_ids
+	 *
+	 * @return list<int> Those of them of which an excerpt may show such a part, or all of them when nobody can tell.
+	 */
+	public function with_hidden_parts_among( array $post_ids ): array {
+		try {
+			return ( new PageBuilders( $this->read_database(), $GLOBALS['wpdb'], PageBuilders::hiders() ) )->shown_in_excerpts_among( $post_ids );
 		} catch ( DatabaseError ) {
 			return $post_ids;
 		}
