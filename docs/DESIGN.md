@@ -76,7 +76,7 @@ How they relate, from upstream to downstream:
 | `Language` | `Indexing`, `Searching` | Shared kernel. Both must cut words and budget typo edits (`Typos`) in exactly the same way, or nothing is found. It is small and pure, and each index remembers which analysis it was made with. |
 | `Indexing` | `Searching` | Customer and supplier, through published contracts: `Indexing\Application\Contracts\IndexReader` and `Field` (names such as `title` and `meta:_sku`). How the index is stored is not part of it. |
 | WordPress | `Searching` | Conformist. A search is whatever `WP_Query` says it is, and its conditions are taken as they are written. |
-| `Indexing`, `Searching` | `Administration` | Customer and supplier, through three contracts: `IndexManagement`, `SearchTuning` and `LeftOut`. `Administration\Domain` holds only the rules for classifying and warning about custom fields (`CustomField`, `ValueKind`). |
+| `Indexing`, `Searching` | `Administration` | Customer and supplier, through four contracts: `IndexManagement`, `SearchTuning`, `LeftOut` and `ResultMarks`. `Administration\Domain` holds only the rules for classifying and warning about custom fields (`CustomField`, `ValueKind`). |
 | `Searching` | `Insights` | Published events, once `Insights` exists. |
 
 `Searching` has ports of its own, `Dictionary`, `Occurrences` and `Eligibility`. Their adapters translate the contract into
@@ -730,10 +730,11 @@ white (#111111) 12.6 (18.9), dark gray on white (#333333) 8.4 (12.6), nearly whi
 on the blue of WordPress (#2271b1) 11.0 (5.2). In 21 looks of a page axe finds fault with a mark only where an element has `opacity`, and
 there the text is too weak without a mark too. With forced colors a mark has the colors that the visitor has chosen.
 
-The option `ikes_fast_site_search_marks` has `on`, `look` ("color", "line" or "bold") and `color` ("auto" or a color such as "#ffd54f"),
-and what was measured in the theme: `text`, the color of the word on that, and `share`, how strong the automatic color is. What is
-missing there is as it was after installing. Without marks the passage stays. The style is in the head of a page on which something
-is marked, and nowhere else.
+The option `ikes_fast_site_search_marks` has `on`, `look` ("color", "line" or "bold"), `color` ("auto" or a color such as "#ffd54f") and
+`passage` ("automatic", "always" or "never"), which says what a result shows and counts without marks too. What is missing there or
+can't be read is as it was after installing. On a color that somebody has chosen, the word is black or white, whichever has more
+contrast to it. One of them always has 4.5 : 1, also in a theme that gets dark at night. So nothing that was measured in a theme has to be
+kept. Without marks the passage stays. The style is in the head of a page on which something is marked, and nowhere else.
 
 **Only the page's own list.** Feeds, the REST API, the head of the page, other lists of posts and results from WordPress or another
 plugin stay as they are. So do themes that show whole texts or none at all.
@@ -834,11 +835,29 @@ shows the results of their own site next to the controls, and a control changes 
   say in the REST API that nothing is protected. An argument in the address says that this is about the index (`Worker`). Each such
   call does at least one thing, also where WordPress takes long to start, and what is left stays on WordPress's list for the next. On a
   site that can't call itself, WordPress tries in vain to start WP-Cron, and with each try it keeps others out for a minute.
+- **Marked words are shown in the site's own page of results,** in a frame, for a word that the site has. Each color and look is drawn
+  into it at once with the same style that visitors get, also while marks are turned off. Only for another choice of passages the page
+  is asked for again. Its address has a nonce, and only whoever may change the settings gets marks by it (`FramedResults`). For everybody
+  else, and for the owner with a link that somebody has sent, it is an ordinary page of results. No cache keeps it.
+- **Nothing in that page can be used.** It is `inert` from its first byte, so a theme can't take the keyboard away from the settings, and
+  the frame lets it send no form and open no window. The scripts of the theme run, because in some themes nothing is seen without
+  them. So do those of a plugin that counts visitors, if it also counts people who are logged in. The page is only asked for when
+  somebody opens the tab. After that the keyboard can scroll it.
+- **The contrast is measured in that page** (`colors.js`): the word on its mark, and a line under it on the page, as WCAG counts them.
+  Opacity and colors that let something through are counted in, and the worst mark on the page counts. Where a picture is behind the
+  text, and on a device that shows colors of its own (forced colors), the settings say that nobody can measure it. WCAG only counts how
+  bright colors are, and yellow on white has 1.07 : 1 although everybody sees it. So whether a color can be told from the page goes by
+  how far apart the two are in sRGB. When a color or a line is too weak, the settings offer one like it that isn't.
+- **Where that page can't be shown, there is an example in its place,** in light and dark, and a sentence says why: the site forbids
+  frames (`X-Frame-Options` or a content security policy) or has another address than the admin, the theme shows only titles or whole
+  texts, or none of three common words is in an excerpt. A theme tells by the filters it uses: with `get_the_excerpt` it
+  shows excerpts, and with `the_content` whole texts. For those the settings say how to get short ones.
 - **It says what is true.** When too many posts failed, a new index is not used, and the page names them with the reason
   instead of showing progress that will never end. Weights, synonyms and rules count at once, and the page says so. Custom fields
   and kinds of content need a new index, and until visitors have it, the index is `outdated`, also when the new one can't be started yet.
 - **Other requests don't pay for it.** The page and the checkbox are registered only in the admin and for the REST API, and there they
-  read nothing until somebody asks. Only `manage_options` gets an answer from the routes of the page.
+  read nothing until somebody asks. Only `manage_options` gets an answer from the routes of the page. A page of results loads nothing of
+  the frame.
 - **It is plain PHP, one stylesheet and a few small scripts,** without a build step or a framework. Each script does one thing,
   and they share only `window.ikesFastSiteSearch`.
 

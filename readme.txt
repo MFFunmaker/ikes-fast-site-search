@@ -35,7 +35,9 @@ Under Settings > Fast Site Search you choose:
 * synonyms, so that whoever types "sofa" finds "couch" too;
 * which kinds of content visitors can find;
 * what is left out: everything in a category, everything older than some years, or a page with all the pages below it. Each of these says how many items visitors won't find. A single post, page or product has a checkbox for it where you edit it, also in quick edit and bulk edit;
-* which custom fields are searched as well. Each one is listed with what is in it, so you don't have to know its name in the database.
+* which custom fields are searched as well. Each one is listed with what is in it, so you don't have to know its name in the database;
+* how the searched words are marked: with a color, a line or just bold, or not at all. You see it on your own page of results, with a warning when it's hard to read;
+* whether a result shows the passage with these words, or the excerpt that your theme shows.
 
 Next to that you try a search on your own site. It shows the results that visitors would get, why each one is found, and how far it moves up or down. They move along while you drag a slider. Nothing changes for visitors until you save, and until then you can undo each change.
 
@@ -193,6 +195,8 @@ MemberPress, WooCommerce Memberships, s2Member and Memberful are not supported, 
 	...$members_only,
 	...array_filter( $post_ids, fn ( $post_id ) => has_category( 'members', $post_id ) ),
 ), 10, 2 );`
+
+Without such code, choose "The excerpt your theme shows" under Settings > Fast Site Search > On your site. Then no result shows a passage of these posts, but a search still finds them by the words of their texts.
 
 = A post is not found. Why? =
 

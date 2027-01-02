@@ -21,6 +21,7 @@ This plugin makes an index of your site, like the one at the back of a book, and
 - **You can add synonyms.** Somebody who types "sofa" finds "couch".
 - **You can leave things out.** That can be a category, everything older than two years, a page with all the pages below it, or a single post. Visitors don't find it any more. You still do, in the admin.
 - **You decide what counts.** Move a slider and see how the results on your own site change. Your visitors don't see any of it until you save.
+- **You choose how words are marked.** That's a color, a line or just bold text, or no marks at all. The settings show it on your own results page and tell you if it's hard to read.
 - **It minds its own business.** You don't need an account, it sends nothing anywhere, and the index is in your own database. It adds no scripts to your pages. The only style it adds is a few lines for the marked words, on a page of search results that has some.
 
 If something ever goes wrong with the index, WordPress answers the searches like it did before.
@@ -64,7 +65,7 @@ Private posts, drafts and posts with a password are never in the index. Of a pos
 
 **That only works if this plugin knows your membership plugin.** It knows Members, Ultimate Member, Paid Memberships Pro, Simple Membership, WP-Members, Restrict Content (now Kadence Memberships), Groups, Paid Member Subscriptions, ProfilePress, Content Control and User Access Manager.
 
-It does **not** know MemberPress, WooCommerce Memberships, s2Member or Memberful, and nobody has tried it with Restrict Content Pro. With those, anybody could find a members-only post by the words in its text. Either [say which posts are protected](docs/HOOKS.md) with a few lines of code, or don't use this plugin there.
+It does **not** know MemberPress, WooCommerce Memberships, s2Member or Memberful, and nobody has tried it with Restrict Content Pro. With those, anybody could find a members-only post by the words in its text. Either [say which posts are protected](docs/HOOKS.md) with a few lines of code, or don't use this plugin there. The same goes for posts that you protect with code of your own. If you only want the results to show no part of their text, choose "The excerpt your theme shows" in the settings.
 
 There are also a few cases where WordPress itself goes on searching the full text. You'll find them under "Can a search give away what only members may read?" in [readme.txt](readme.txt).
 
