@@ -196,6 +196,33 @@ it( 'puts nothing into a page that nobody can change any more', function ( strin
 	'a plugin throws away all that is there' => array( 'ob_end_clean();' ),
 ) )->with( array( 'with WordPress\'s own' => array( false ), 'without' => array( true ) ) );
 
+it( 'gives the finished page to a plugin that has held it back before', function ( string $hook ) {
+	a_post( 'Kitchen', 'The cabinets are made of oak.' );
+	$taken    = '';
+	$take     = function () use ( &$taken ): void {
+		$taken = (string) ob_get_clean();
+		echo str_replace( '<title>Results', '<title>Found', $taken );
+	};
+	$template = for_each_result( 'echo "<p title=\"", esc_attr( $e ), "\">$e</p>";' ) . '<?php do_action( "shutdown" ); ?>';
+	$page     = with_filter(
+		'wp_should_output_buffer_template_for_enhancement',
+		'__return_false',
+		fn () => with_filter( 'template_redirect', fn () => ob_start(), fn () => with_filter( $hook, $take, fn () => visited( array( 's' => 'oak' ), $template ), -1 ) ),
+		1
+	);
+
+	expect( $taken )->toContain( '<p title="The cabinets are made of oak.">The cabinets are made of <mark class="ikes-fast-site-search-mark">oak</mark>.</p>' )
+		->toContain( '<style id="ikes-fast-site-search-marks">' )
+		->and( $page )->toContain( '<title>Found' )->not->toMatch( '/[\x{E01F0}-\x{E0FFF}]/u' );
+} )->with( array( 'in the footer, as Yoast SEO does' => array( 'wp_footer' ), 'at the end' => array( 'shutdown' ) ) );
+
+it( 'marks nothing where pages are not in UTF-8', function () {
+	a_post( 'Kitchen', 'The cabinets are made of oak.' );
+	$visit = fn () => visited( array( 's' => 'oak' ), for_each_result( 'echo "<p>$e</p>";' ) );
+
+	expect( with_filter( 'option_blog_charset', fn () => 'ISO-8859-1', $visit ) )->toContain( '<p>The cabinets are made of oak.</p>' );
+} );
+
 it( 'gives no marks to whoever takes the page for something else', function () {
 	a_post( 'Kitchen', 'The cabinets are made of oak.' );
 	$type = (string) ini_get( 'default_mimetype' );

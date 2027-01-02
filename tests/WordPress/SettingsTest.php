@@ -951,11 +951,11 @@ it( 'keeps how words are marked where each page of results can read it without a
 		->and( wp_load_alloptions( true ) )->toHaveKey( 'ikes_fast_site_search_marks' )
 		->and( $shown() )->toContain( 'background:#a6e3a1' );
 
-	// Some plugins that clean up a site turn that off. Then saving the same again helps.
+	// Some plugins that clean up a site turn that off. The choice still counts, and saving the same again turns it on.
 	wp_set_option_autoload( 'ikes_fast_site_search_marks', false );
-	expect( $shown() )->not->toContain( 'background:#a6e3a1' );
-	save_settings( array( 'marks' => $marks ) );
 	expect( $shown() )->toContain( 'background:#a6e3a1' );
+	save_settings( array( 'marks' => $marks ) );
+	expect( wp_load_alloptions( true ) )->toHaveKey( 'ikes_fast_site_search_marks' );
 } );
 
 it( 'offers the colors of the theme, as far as a field for colors can have them', function () {
@@ -1034,14 +1034,19 @@ it( 'warns when it can not tell which posts a membership plugin protects', funct
 	$told = fn () => settings_page()['data']['unknown_memberships'];
 	$html = fn () => settings_page()['html'];
 
-	expect( $told() )->toBe( array() )->and( $html() )->not->toContain( 'are protected with' );
+	expect( $told() )->toBe( array() )->and( $html() )->not->toContain( 'are protected with' )->not->toContain( 'For now all results show' );
 
 	with_filter( 'pre_option_active_plugins', fn () => array( 'ikes-fast-site-search/ikes-fast-site-search.php', 'restrict-user-access/restrict-user-access.php', 'memberpress/memberpress.php', 'members/members.php', 'hello.php' ), function () use ( $told, $html ) {
 		expect( $told() )->toBe( array( 'MemberPress', 'Restrict User Access' ) )
-			->and( $html() )->toContain( 'which posts are protected with MemberPress and Restrict User Access.' )
+			->and( $html() )->toContain( 'which posts are protected with MemberPress and Restrict User Access. So' )->toContain( 'no result shows the passage' )
+			// And next to the choice of passages.
+			->toContain( 'For now all results show the excerpt of your theme, whatever you choose here. This plugin can’t tell which posts are protected with MemberPress and Restrict User Access.</p>' )
 			// Somebody tells it.
 			->and( with_filter( 'ikes_fast_site_search_members_only', fn ( array $ids ) => $ids, $told ) )->toBe( array() );
 	} );
+
+	// Without the function that it asks, a plugin that it knows is too old.
+	with_filter( 'pre_option_active_plugins', fn () => array( 'advanced-access-manager/aam.php', 'content-control/content-control.php' ), fn () => expect( $told() )->toBe( array( 'Advanced Access Manager before version 7.0', 'Content Control before version 2.7.5' ) ) );
 } );
 
 it( 'shows what other plugins add as they call it, and lets the owner decide what it is worth', function () {

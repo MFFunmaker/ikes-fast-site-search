@@ -369,6 +369,8 @@ it( 'shows no passage at all next to a membership plugin that nobody can ask', f
 } )->with( array(
 	'Restrict User Access' => array( array( 'restrict-user-access/restrict-user-access.php' ), false ),
 	'MemberPress'          => array( array( 'memberpress/memberpress.php' ), false ),
+	'an old version of Advanced Access Manager' => array( array( 'advanced-access-manager/aam.php' ), false ),
+	'an old version of Content Control' => array( array( 'content-control/content-control.php' ), false ),
 	'another plugin'       => array( array( 'hello-dolly/hello.php' ), true ),
 ) );
 
@@ -576,8 +578,11 @@ it( 'stays out of feeds, the REST API and the head of the page', function () {
 it( 'gives a template that answers a script plain text', function () {
 	a_post( 'Kitchen', 'Café of oak.' );
 	$json = '<?php $all = array(); while ( have_posts() ) { the_post(); $all[] = get_the_excerpt(); } echo wp_json_encode( $all );';
+	// The list as HTML, held back by the template itself, and nothing says that the answer is JSON.
+	$html = '<?php ob_start(); while ( have_posts() ) { the_post(); echo "<p class=\"a\">", get_the_excerpt(), "</p>"; } $html = ob_get_clean(); ?>' . "\n" . '<?php echo json_encode( array( "html" => $html ), JSON_UNESCAPED_UNICODE );';
 
-	expect( json_decode( visited( array( 's' => 'oak' ), $json ) ) )->toBe( array( 'Café of oak.' ) );
+	expect( json_decode( visited( array( 's' => 'oak' ), $json ) ) )->toBe( array( 'Café of oak.' ) )
+		->and( json_decode( visited( array( 's' => 'oak' ), $html ), true ) )->toBe( array( 'html' => '<p class="a">Café of oak.</p>' ) );
 } );
 
 it( 'gives plain text to whoever asks for JSON', function () {
@@ -636,8 +641,9 @@ it( 'marks the same when the answer was kept, and asks the database for nothing 
 
 } );
 
-it( 'takes no statement of its own', function () {
+it( 'takes no statement of its own once somebody has saved how words are marked', function () {
 	a_post( 'Kitchen', str_repeat( FILLER, 9 ) . 'The cabinets are made of oak.' );
+	update_option( OptionMarks::OPTION, array( 'on' => true ) );
 	$statements = function ( string $template ): int {
 		wp_cache_flush();
 		// On a network, WordPress reads these at the beginning of each request.
@@ -654,7 +660,8 @@ it( 'takes no statement of its own', function () {
 		$with    = $statements( $template );
 		$without = with_filter( 'template_include', function ( $file ) { remove_all_filters( 'template_include', PHP_INT_MAX ); return $file; }, fn () => $statements( $template ) );
 
-		expect( $with )->toBe( $without );
+		// Next to a page builder it asks which results have a layout.
+		expect( $with )->toBe( $without + (int) class_exists( 'Elementor\Plugin', false ) );
 	}
 } );
 

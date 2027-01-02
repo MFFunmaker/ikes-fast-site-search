@@ -6,6 +6,7 @@
 
 use IkesFastSiteSearch\Indexing\Infrastructure\PrintedNames;
 use IkesFastSiteSearch\Searching\Domain\CorrectedSearch;
+use IkesFastSiteSearch\Searching\Infrastructure\OptionMarks;
 use IkesFastSiteSearch\Searching\Infrastructure\OptionTunings;
 use IkesFastSiteSearch\Searching\Infrastructure\PostsLeftOut;
 use IkesFastSiteSearch\Searching\WordPress\CorrectionNotice;
@@ -106,6 +107,8 @@ it( 'says the same when the answer was kept', function () {
 } );
 
 it( 'takes no statement of its own, and another page loads nothing of it', function () {
+	// Until somebody has saved how words are marked, each page of results looks whether that is there.
+	update_option( OptionMarks::OPTION, array( 'on' => true ) );
 	$statements = function ( string $search, string $template ): int {
 		wp_cache_flush();
 		$before = $GLOBALS['wpdb']->num_queries;

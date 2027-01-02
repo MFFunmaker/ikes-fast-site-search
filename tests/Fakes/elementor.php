@@ -38,13 +38,28 @@ final class Plugin {
 				$html = '';
 
 				foreach ( (array) json_decode( (string) get_post_meta( $post_id, '_elementor_data', true ), true ) as $part ) {
-					if ( apply_filters( 'elementor/frontend/container/should_render', true, $part ) ) {
+					// First as a shortcode with this key, and then it runs those that have it.
+					if ( $this->key() === $this->key() && apply_filters( 'elementor/frontend/container/should_render', true, $part ) ) {
 						$html .= '<div><p>' . capital_P_dangit( wptexturize( $part['text'] ) ) . '</p></div>';
 					}
 				}
 
 				// As a menu, or a list of other posts.
 				return $html === '' ? '' : "$html<div><a href=\"/\">Basswood</a></div>";
+			}
+
+			/**
+			 * It makes one with the first page that it shows.
+			 */
+			private function key(): string {
+				$key = get_option( '_elementor_element_cache_unique_id' );
+
+				if ( ! $key ) {
+					$key = uniqid( '', true );
+					update_option( '_elementor_element_cache_unique_id', $key );
+				}
+
+				return $key;
 			}
 		};
 	}

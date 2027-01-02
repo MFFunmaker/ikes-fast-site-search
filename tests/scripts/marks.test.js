@@ -223,18 +223,24 @@ const openSection = ( { more = {}, measured = good, isSeen = true, hasIndex = tr
 			section.send( 'input', { target: {} } );
 		},
 		/** The site answers the last frame, or another one: with what its theme shows, and with a mark or without. */
-		answer: ( theme, hasMark, page = frames.at( -1 ) ) => {
+		answer: ( theme, hasMark, page = frames.at( -1 ), isLoaded = true ) => {
 			const mark = { getClientRects: () => [ {} ], getBoundingClientRect: () => ( { top: 700 } ) };
+			// The same result for narrow screens.
+			const hidden = { getClientRects: () => [], getBoundingClientRect: () => ( { top: 0 } ) };
 			const style = {};
 
-			page.contentWindow = { scrollY: 0, scrollTo: ( { top } ) => ( page.scrolled = top ) };
+			page.contentWindow = makeElement( { scrollY: 0, scrollTo: ( { top } ) => ( page.scrolled = top ) } );
 			page.contentDocument = {
 				documentElement: {},
 				querySelector: ( selector ) => selector.startsWith( 'meta' ) ? ( theme === null ? null : { content: theme } ) : ( hasMark ? mark : null ),
-				querySelectorAll: () => hasMark ? [ mark ] : [],
+				querySelectorAll: () => hasMark ? [ hidden, mark ] : [],
 				getElementById: () => style,
+				readyState: 'interactive',
 			};
-			page.send( 'load' );
+
+			if ( isLoaded ) {
+				page.send( 'load' );
+			}
 
 			return style;
 		},
@@ -323,6 +329,36 @@ test( 'the page is asked for with a word and the choice of passages, and nothing
 	assert.equal( find( '[data-shown-title]' ).textContent, 'Your own results for “oak”' );
 } );
 
+test( 'the page also comes again when a choice of passages is undone', () => {
+	const { marks, frames, answer, choose } = openSection();
+
+	answer( 'excerpts', true );
+	choose( 'passage', 'never' );
+	marks.write( MARKS );
+	assert.deepEqual( frames.map( ( { src } ) => src.searchParams.get( 'use' ) ), [ 'automatic', 'never', 'automatic' ] );
+	// What else is undone is only drawn into it.
+	marks.write( { ...MARKS, look: 'bold' } );
+	assert.equal( frames.length, 3 );
+} );
+
+test( 'there is an outline as long as somebody is in the page with the keyboard', () => {
+	const { find, frames, answer, choose } = openSection();
+	const isShown = () => 'focused' in find( '[data-shown]' ).dataset;
+
+	answer( 'excerpts', true );
+	assert.equal( isShown(), false );
+	frames[ 0 ].contentWindow.send( 'focus' );
+	assert.equal( isShown(), true );
+	frames[ 0 ].contentWindow.send( 'blur' );
+	assert.equal( isShown(), false );
+
+	// A page that is taken away says nothing any more.
+	frames[ 0 ].contentWindow.send( 'focus' );
+	choose( 'passage', 'always' );
+	answer( 'excerpts', true );
+	assert.equal( isShown(), false );
+} );
+
 test( 'nobody asks the site for its page before the tab is open', () => {
 	const { frames, state, look } = openSection( { isSeen: false } );
 
@@ -389,6 +425,16 @@ test( 'a site that doesn’t answer is not waited for forever, and what comes la
 	assert.equal( isExample(), true );
 } );
 
+test( 'a page that only waits for a picture from elsewhere is shown after this time', ( { mock } ) => {
+	const { frames, answer, isExample, find } = openSection();
+
+	answer( 'excerpts', true, frames[ 0 ], false );
+	mock.timers.tick( 20000 );
+	assert.equal( isExample(), false );
+	assert.equal( frames[ 0 ].inert, false );
+	assert.equal( find( '[data-shown-note]' ).hidden, true );
+} );
+
 test( 'the page comes when the index has got ready', () => {
 	const { marks, frames, state, answer, isExample } = openSection( { hasIndex: false } );
 
@@ -442,6 +488,20 @@ for ( const [ name, chosen, measured, expected, stronger = '' ] of [
 		}
 	} );
 }
+
+test( 'screen readers don’t hear again what has not changed', () => {
+	const { state, answer, choose, find, said } = openSection();
+
+	answer( 'excerpts', true );
+
+	const [ line ] = find( '[data-contrast]' ).children;
+
+	choose( 'color', 'amber' );
+	assert.equal( find( '[data-contrast]' ).children[ 0 ], line );
+	state.measured = { ...good, word: 2 };
+	choose( 'color', 'auto' );
+	assert.match( said()[ 0 ], /^bad: 2.0/ );
+} );
 
 test( 'nothing is said about the colors of the site on a device that shows its own', () => {
 	const { state, answer, said, find } = openSection( { measured: { ...good, word: 1, mark: 0 } } );

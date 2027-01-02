@@ -197,6 +197,7 @@ $plugins = array(
 		'redirect' => fn ( bool $on, int $post ) => $aam_rule( $on, $post, fn ( $rules ) => $rules->set_redirect( $post, array( 'type' => 'url_redirect', 'redirect_url' => home_url( '/?sign-up' ) ) ) ),
 		'teaser'   => fn ( bool $on, int $post ) => $aam_rule( $on, $post, fn ( $rules ) => $rules->set_teaser_message( $post, 'Only for members.' ) ),
 		'password' => fn ( bool $on, int $post ) => $aam_rule( $on, $post, fn ( $rules ) => $rules->set_password( $post, 'open' ) ),
+		'address'  => fn ( bool $on, int $post ) => $on ? AAM::api()->urls( 'visitor' )->deny( wp_make_link_relative( get_permalink( $post ) ) ) : AAM::api()->urls( 'visitor' )->reset(),
 	),
 	'Profile Builder'          => array(
 		'here'     => fn (): bool => function_exists( 'wppb_content_restriction_is_post_restricted' ),

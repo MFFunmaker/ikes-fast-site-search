@@ -36,7 +36,7 @@ $builders = array(
 			$layout = array();
 
 			foreach ( $parts as $i => [ $html, $settings ] ) {
-				$widget   = array( 'id' => "aaaaaa$i", 'elType' => 'widget', 'widgetType' => 'text-editor', 'settings' => array( 'editor' => $html ) + ( $settings['widget'] ?? array() ), 'elements' => array() );
+				$widget   = array( 'id' => "aaaaaa$i", 'elType' => 'widget', 'widgetType' => $settings['type'] ?? 'text-editor', 'settings' => ( $settings['widget'] ?? array() ) + array( 'editor' => $html ), 'elements' => array() );
 				$layout[] = array( 'id' => "bbbbbb$i", 'elType' => 'container', 'settings' => $settings['container'] ?? array(), 'elements' => array( $widget ), 'isInner' => false );
 			}
 
@@ -64,7 +64,7 @@ $builders = array(
 					FLBuilderModel::update_layout_data( $data );
 				}
 
-				FLBuilderModel::add_module( 'html', (object) ( array( 'html' => $html ) + ( $settings['module'] ?? array() ) ), $column->node );
+				FLBuilderModel::add_module( 'html', (object) ( ( $settings['module'] ?? array() ) + array( 'html' => $html ) ), $column->node );
 			}
 
 			// As with the button Publish, which goes by the draft.
@@ -79,7 +79,7 @@ $builders = array(
 			$layout = array();
 
 			foreach ( $parts as $i => [ $html, $settings ] ) {
-				$layout['widgets'][]    = array( 'title' => '', 'text' => $html, 'filter' => false, 'panels_info' => array( 'class' => 'WP_Widget_Text', 'grid' => $i, 'cell' => 0, 'id' => $i, 'widget_id' => "w$i", 'style' => array() ) ) + ( $settings['widget'] ?? array() );
+				$layout['widgets'][]    = ( $settings['widget'] ?? array() ) + array( 'title' => '', 'text' => $html, 'filter' => false, 'panels_info' => array( 'class' => 'WP_Widget_Text', 'grid' => $i, 'cell' => 0, 'id' => $i, 'widget_id' => "w$i", 'style' => array() ) );
 				$layout['grids'][]      = array( 'cells' => 1, 'style' => array() );
 				$layout['grid_cells'][] = array( 'grid' => $i, 'index' => 0, 'weight' => 1, 'style' => array() );
 			}
@@ -90,13 +90,32 @@ $builders = array(
 	),
 );
 
+// A shortcode that this site has, for a text that only those see who are logged in, as whoever saves the page is.
+$for_members = fn ( string $html ): string => "[for_members]{$html}[/for_members]";
+
+// A saved template of Elementor with this text. Only that is saved again when its text changes, and not the page that shows it.
+$template = function ( string $html ) use ( &$builders ): string {
+	$id = (int) ( get_posts( array( 'post_type' => 'elementor_library', 'title' => 'Rules', 'fields' => 'ids' ) )[0] ?? wp_insert_post( array( 'post_type' => 'elementor_library', 'post_status' => 'publish', 'post_title' => 'Rules', 'meta_input' => array( '_elementor_template_type' => 'container' ) ) ) );
+
+	wp_set_object_terms( $id, 'container', 'elementor_library_type' );
+	$builders['Elementor']['save']( $id, array( array( $html, array() ) ) );
+
+	return (string) $id;
+};
+$royal    = fn ( string $html ): array => array( 'type' => 'wpr-elementor-template', 'widget' => array( 'select_template' => $template( $html ) ) );
+$tabs     = fn ( string $html ): array => array( 'type' => 'eael-adv-tabs', 'widget' => array( 'eael_adv_tabs_tab' => array( array( '_id' => 'aaaaaaa', 'eael_adv_tabs_tab_show_as_default' => 'active', 'eael_adv_tabs_tab_title' => 'Rules', 'eael_adv_tabs_text_type' => 'template', 'eael_primary_templates' => $template( $html ) ) ) ) );
+
 /**
  * What hides a part from visitors: whether that is here, and the settings of the part. With 'code' it is done by code of the
- * site's owner, which nobody knows.
+ * site's owner, which nobody knows. With 'open' it is in something that the page only shows, and these are the settings of the part
+ * before it is hidden.
  */
 $hiders = array(
 	'Elementor'          => array(
 		'nobody'                   => array( 'here' => fn (): bool => true ),
+		'a shortcode in an accordion' => array( 'here' => fn (): bool => true, 'settings' => fn ( string $html ): array => array( 'type' => 'accordion', 'widget' => array( 'tabs' => array( array( '_id' => 'aaaaaaa', 'tab_title' => 'Rules', 'tab_content' => $for_members( $html ) ) ) ) ) ),
+		'a template in a widget of Royal Addons' => array( 'here' => fn (): bool => defined( 'WPR_ADDONS_VERSION' ), 'open' => $royal, 'settings' => fn ( string $html ): array => $royal( $for_members( $html ) ) ),
+		'a template in a widget of Essential Addons' => array( 'here' => fn (): bool => defined( 'EAEL_PLUGIN_VERSION' ), 'open' => $tabs, 'settings' => fn ( string $html ): array => $tabs( $for_members( $html ) ) ),
 		'Paid Memberships Pro'     => array( 'here' => fn (): bool => defined( 'PMPRO_VERSION' ), 'settings' => fn (): array => array( 'container' => array( 'pmpro_require_membership' => array( (string) $level() ) ) ) ),
 		'ProfilePress'             => array( 'here' => fn (): bool => defined( 'PPRESS_VERSION_NUMBER' ), 'settings' => fn (): array => array( 'container' => array( 'ppress_visibility' => 'loggedin' ) ) ),
 		'Paid Member Subscriptions' => array( 'here' => fn (): bool => defined( 'PMS_VERSION' ), 'settings' => fn (): array => array( 'container' => array( 'pms_restriction_loggedin_users' => 'yes' ) ) ),
@@ -113,6 +132,7 @@ $hiders = array(
 	),
 	'Beaver Builder'     => array(
 		'nobody'               => array( 'here' => fn (): bool => true ),
+		'a shortcode'          => array( 'here' => fn (): bool => true, 'settings' => fn ( string $html ): array => array( 'module' => array( 'html' => $for_members( $html ) ) ) ),
 		'Beaver Builder'       => array( 'here' => fn (): bool => true, 'settings' => fn (): array => array( 'module' => array( 'visibility_display' => 'logged_in' ) ) ),
 		'a column in a column' => array( 'here' => fn (): bool => true, 'settings' => fn (): array => array( 'column' => array( 'visibility_display' => 'logged_in' ) ) ),
 		'Paid Memberships Pro' => array( 'here' => fn (): bool => defined( 'PMPRO_VERSION' ), 'settings' => fn (): array => array( 'module' => array( 'pmpro_enable' => 'yes', 'pmpro_memberships' => array( $level() ) ) ) ),
@@ -120,6 +140,7 @@ $hiders = array(
 	),
 	'SiteOrigin Builder' => array(
 		'nobody'               => array( 'here' => fn (): bool => true ),
+		'a shortcode'          => array( 'here' => fn (): bool => true, 'settings' => fn ( string $html ): array => array( 'widget' => array( 'text' => $for_members( $html ) ) ) ),
 		'Widget Options'       => array( 'here' => fn (): bool => defined( 'WIDGETOPTS_VERSION' ), 'settings' => fn (): array => array( 'widget' => array( 'extended_widget_opts' => array( 'class' => array( 'logic_snippet_id' => $logic() ) ) ) ) ),
 		'the site\'s own code' => array( 'here' => fn (): bool => true, 'settings' => fn (): array => array( 'widget' => array( 'members' => 1 ) ), 'code' => 'add_filter( "siteorigin_panels_output_widget", fn ( $shown, $part ) => is_user_logged_in() || empty( $part["members"] ) ? $shown : false, 10, 2 );' ),
 	),
@@ -133,13 +154,22 @@ if ( isset( $args[5] ) ) {
 	[ $builder, $hider, $on, $page, $open, $secret ] = $args;
 
 	wp_set_current_user( 1 );
+	$by       = $hiders[ $builder ][ $hider ];
+	$html     = "<p>This handbook says that the code of the door is $secret.</p>";
+	$settings = $on === 'on' ? $by['settings']( $html ) : ( $by['open'] ?? fn (): array => array() )( $html );
+
+	// What the page only shows has just been saved on its own.
+	if ( isset( $by['open'] ) && get_post( $page )->post_content !== '' ) {
+		return;
+	}
+
 	$builders[ $builder ]['save'](
 		(int) $page,
 		array(
 			// Two parts, because an excerpt of SiteOrigin's builder has the text of the first two rows, whoever may see them.
 			array( "<p>$before_secret</p>", array() ),
 			array( "<p>Everybody's \"handbook\" is 3x4 cm -- and its colour is $open.</p>", array() ),
-			array( "<p>This handbook says that the code of the door is $secret.</p>", $on === 'on' ? $hiders[ $builder ][ $hider ]['settings']() : array() ),
+			array( $html, $settings ),
 		)
 	);
 
@@ -177,7 +207,8 @@ $code     = WPMU_PLUGIN_DIR . '/own-code.php';
 is_dir( WPMU_PLUGIN_DIR ) || wp_mkdir_p( WPMU_PLUGIN_DIR );
 file_put_contents(
 	$excerpts,
-	'<?php if ( ! did_action( "template_redirect" ) ) { add_filter( "template_include", fn ( $file ) => isset( $_GET["excerpts"] ) ? __FILE__ : $file ); return; } ?>'
+	'<?php add_shortcode( "for_members", fn ( $settings, $text ) => is_user_logged_in() ? do_shortcode( $text ) : "" );'
+	. 'if ( ! did_action( "template_redirect" ) ) { add_filter( "template_include", fn ( $file ) => isset( $_GET["excerpts"] ) ? __FILE__ : $file ); return; } ?>'
 	. '<!DOCTYPE html><html><head><?php wp_head(); ?></head><body><?php while ( have_posts() ) { the_post(); the_title( "<h2>", "</h2>" ); echo "<p>", get_the_excerpt(), "</p>"; } wp_footer(); ?></body></html>'
 );
 
@@ -228,15 +259,15 @@ foreach ( $builders as $builder => $is ) {
 		$check( 'nothing hidden: after a typo, a line above the results names the word', str_contains( $line( $typo( $secret ) ), $secret ) );
 
 		// Elementor lets WordPress make excerpts from the text of all parts, so none has a passage while code that nobody knows has a
-		// say. And SiteOrigin's builder makes its own, from the first two rows.
-		if ( $builder === 'Beaver Builder' || ( $builder === 'Elementor' && ! isset( $by['code'] ) ) ) {
+		// say, or with a widget that may show a template. And SiteOrigin's builder makes its own, from the first two rows.
+		if ( $builder === 'Beaver Builder' || ( $builder === 'Elementor' && ! isset( $by['code'] ) && ! isset( $by['open'] ) ) ) {
 			$check( 'nothing hidden: an excerpt shows the passage with the words', str_contains( $excerpt(), "colour is $open" ) );
 		}
 
 		if ( isset( $by['settings'] ) ) {
 			$save( 'on' );
 			// The background has not read it yet.
-			$check( 'hidden just now: no excerpt shows the word, and no search finds it', ! str_contains( $excerpt(), $secret ) && ! $is_found( $secret ) );
+			$check( 'hidden just now: no excerpt shows the word, and no search finds it if the page was saved', ! str_contains( $excerpt(), $secret ) && ( isset( $by['open'] ) || ! $is_found( $secret ) ) );
 			$background();
 			$check( 'hidden: the page keeps the word, and shows the other', ! str_contains( $shown(), $secret ) && str_contains( $shown(), $open ) );
 			$check( 'hidden: no excerpt shows the word', ! str_contains( $excerpt(), $secret ) );

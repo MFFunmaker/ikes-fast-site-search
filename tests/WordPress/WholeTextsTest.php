@@ -52,7 +52,7 @@ it( 'marks only what people read', function ( string $template ) {
 	$odd = '<p title="oak" data-x=\'{"a":"oak, oak"}\' class="oak">A</p><!-- oak --><script>var oak = "oak";</script><script type="application/json">{"oak":"oak"}</script><style>.oak{color:red}</style>'
 		. '<form action="/oak/"><label>oak</label><input value="oak"><select><option>oak</option></select><textarea>oak</textarea><button>oak</button></form><button>oak</button>'
 		. '<pre class="mermaid">graph oak</pre><code>x</code><svg><title>oak</title><text>oak</text></svg><math><mi>oak</mi></math><iframe src="/oak/">oak</iframe><noscript>oak</noscript><template><p>oak</p></template>'
-		. '<object data="oak.pdf">oak</object><video src="oak.mp4">oak</video><audio src="oak.mp3">oak</audio><canvas>oak</canvas><p>{{ oak }}</p><img src="oak.jpg" alt="oak"><a href="/?s=oak">B</a><p>3 < 4, soak &amp;oak; &#111;ak</p>';
+		. '<object data="oak.pdf">oak</object><video src="oak.mp4">oak</video><audio src="oak.mp3">oak</audio><canvas>oak</canvas><p>{{ oak }}</p><img src="oak.jpg" alt="oak"><a href="/?s=oak">B<span class="a screen-reader-text"> oak</span></a><p>3 < 4, soak &amp;oak; &#111;ak</p>';
 	a_whole_text( 'Kitchen', "<!-- wp:html -->$odd<!-- /wp:html --><!-- wp:paragraph --><p>Here is oak.</p><!-- /wp:paragraph -->" );
 	$pages = array();
 
