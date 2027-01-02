@@ -644,21 +644,19 @@ it( 'marks the same when the answer was kept, and asks the database for nothing 
 it( 'takes no statement of its own once somebody has saved how words are marked', function () {
 	a_post( 'Kitchen', str_repeat( FILLER, 9 ) . 'The cabinets are made of oak.' );
 	update_option( OptionMarks::OPTION, array( 'on' => true ) );
-	$statements = function ( string $template ): int {
+	$count = function ( string $template ): int {
 		wp_cache_flush();
 		// On a network, WordPress reads these at the beginning of each request.
 		is_multisite() && get_site_option( 'active_sitewide_plugins' );
-		$before = $GLOBALS['wpdb']->num_queries;
-		excerpt( 'oak', $template );
 
-		return $GLOBALS['wpdb']->num_queries - $before;
+		return statements( fn () => excerpt( 'oak', $template ) );
 	};
 
 	foreach ( array( theme(), EXCERPT_BLOCK ) as $template ) {
 		// With Redis the first page leaves something for the next ones.
-		$statements( $template );
-		$with    = $statements( $template );
-		$without = with_filter( 'template_include', function ( $file ) { remove_all_filters( 'template_include', PHP_INT_MAX ); return $file; }, fn () => $statements( $template ) );
+		$count( $template );
+		$with    = $count( $template );
+		$without = with_filter( 'template_include', function ( $file ) { remove_all_filters( 'template_include', PHP_INT_MAX ); return $file; }, fn () => $count( $template ) );
 
 		// Next to a page builder it asks which results have a layout.
 		expect( $with )->toBe( $without + (int) class_exists( 'Elementor\Plugin', false ) );

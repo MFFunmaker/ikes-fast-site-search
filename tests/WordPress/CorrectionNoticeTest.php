@@ -111,10 +111,8 @@ it( 'takes no statement of its own, and another page loads nothing of it', funct
 	update_option( OptionMarks::OPTION, array( 'on' => true ) );
 	$statements = function ( string $search, string $template ): int {
 		wp_cache_flush();
-		$before = $GLOBALS['wpdb']->num_queries;
-		visited( array( 's' => $search ), $template );
 
-		return $GLOBALS['wpdb']->num_queries - $before;
+		return statements( fn () => visited( array( 's' => $search ), $template ) );
 	};
 
 	foreach ( array( A_CLASSIC_THEME, A_BLOCK_THEME ) as $template ) {

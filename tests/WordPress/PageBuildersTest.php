@@ -207,10 +207,10 @@ it( 'says of which pages an excerpt may show a hidden part', function () {
 
 it( 'asks the database nothing without a page builder', function () {
 	$id  = a_built_page( 'Bench', array( 'Oak' => array() ) );
-	$ask = '$module = new IkesFastSiteSearch\Indexing\IndexingModule( new IkesFastSiteSearch\Language\LanguageModule() ); $before = $GLOBALS["wpdb"]->num_queries;'
-		. " echo count( \$module->with_hidden_parts_among( array( $id ) ) ), ' ', \$GLOBALS['wpdb']->num_queries - \$before;";
+	$ask = '$module = new IkesFastSiteSearch\Indexing\IndexingModule( new IkesFastSiteSearch\Language\LanguageModule() ); add_filter( "query", function ( $sql ) { echo $sql; return $sql; } );'
+		. " echo count( \$module->with_hidden_parts_among( array( $id ) ) );";
 
-	expect( another_request( $ask ) )->toBe( '0 0' );
+	expect( another_request( $ask ) )->toBe( '0' );
 } );
 
 it( 'shows in the results no passage of a page with a part that somebody can hide', function () {

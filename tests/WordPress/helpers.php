@@ -482,6 +482,22 @@ function is_answered( array $query ): bool {
 }
 
 /**
+ * How many statements something takes. WordPress doesn't count those that the plugin sends to the database itself, unless somebody listens.
+ */
+function statements( Closure $work ): int {
+	$count  = 0;
+	$listen = function ( string $sql ) use ( &$count ) {
+		++$count;
+
+		return $sql;
+	};
+
+	with_filter( 'query', $listen, $work );
+
+	return $count;
+}
+
+/**
  * @return list<string> The statements about the index that something needs.
  */
 function own_statements( Closure $work ): array {
