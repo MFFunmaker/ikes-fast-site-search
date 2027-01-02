@@ -2,14 +2,20 @@
 
 namespace IkesFastSiteSearch\Indexing\Infrastructure;
 
+use IkesFastSiteSearch\Indexing\Infrastructure\Membership\AdvancedAccessManager;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\ContentControl;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\Groups;
+use IkesFastSiteSearch\Indexing\Infrastructure\Membership\Jetpack;
+use IkesFastSiteSearch\Indexing\Infrastructure\Membership\Kit;
+use IkesFastSiteSearch\Indexing\Infrastructure\Membership\LifterLms;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\Members;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\MembershipPlugin;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\PaidMemberSubscriptions;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\PaidMembershipsPro;
+use IkesFastSiteSearch\Indexing\Infrastructure\Membership\ProfileBuilder;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\ProfilePress;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\RestrictContent;
+use IkesFastSiteSearch\Indexing\Infrastructure\Membership\S2Member;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\SimpleMembership;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\UltimateMember;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\UserAccessManager;
@@ -36,27 +42,39 @@ final readonly class MembersOnly {
 
 	/** The plugins that it knows, by a function or class that is there when the plugin is turned on. */
 	private const array KNOWN = array(
-		'members_can_user_view_post'               => Members::class,
-		'UM'                                       => UltimateMember::class,
-		'pmpro_has_membership_access'              => PaidMembershipsPro::class,
-		'SwpmProtection'                           => SimpleMembership::class,
-		'wpmem_is_blocked'                         => WpMembers::class,
-		'rcp_user_can_access'                      => RestrictContent::class,
+		'members_can_user_view_post'                  => Members::class,
+		'UM'                                          => UltimateMember::class,
+		'pmpro_has_membership_access'                 => PaidMembershipsPro::class,
+		'SwpmProtection'                              => SimpleMembership::class,
+		'wpmem_is_blocked'                            => WpMembers::class,
+		'rcp_user_can_access'                         => RestrictContent::class,
 		// The old version of Restrict Content, which the new one still has in it.
-		'rcMetaDisplayNone'                        => RestrictContent::class,
-		'Groups_Post_Access'                       => Groups::class,
-		'pms_is_post_restricted'                   => PaidMemberSubscriptions::class,
-		'ProfilePress\Core\ContentProtection\Init' => ProfilePress::class,
-		'ContentControl\post_record_is_restricted' => ContentControl::class,
-		'initUam'                                  => UserAccessManager::class,
+		'rcMetaDisplayNone'                           => RestrictContent::class,
+		'Groups_Post_Access'                          => Groups::class,
+		'pms_is_post_restricted'                      => PaidMemberSubscriptions::class,
+		'ProfilePress\Core\ContentProtection\Init'    => ProfilePress::class,
+		'ContentControl\post_record_is_restricted'    => ContentControl::class,
+		'initUam'                                     => UserAccessManager::class,
+		'wppb_content_restriction_is_post_restricted' => ProfileBuilder::class,
+		'llms_is_post_restricted_by_membership'       => LifterLms::class,
+		'is_permitted_by_s2member'                    => S2Member::class,
+		// Since its version 7. The ones before have to be asked in another way.
+		'AAM_Framework_Utility_AccessLevels'          => AdvancedAccessManager::class,
+		'WP_ConvertKit'                               => Kit::class,
+		// Only when its newsletter is turned on.
+		'jetpack_subscriptions_load'                  => Jetpack::class,
 	);
 
 	/** These keep posts for members too, but it can't tell which ones. By their folders. */
 	private const array UNKNOWN = array(
+		'contentprotector'        => 'ContentProtector',
 		'memberful-wp'            => 'Memberful',
 		'memberpress'             => 'MemberPress',
-		's2member'                => 's2Member',
+		'patreon-connect'         => 'Patreon WordPress',
+		'restrict-user-access'    => 'Restrict User Access',
 		'woocommerce-memberships' => 'WooCommerce Memberships',
+		'wp-fusion'               => 'WP Fusion',
+		'wp-fusion-lite'          => 'WP Fusion Lite',
 	);
 
 	/** @var list<MembershipPlugin> */

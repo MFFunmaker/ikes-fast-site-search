@@ -54,6 +54,13 @@ abstract class MembershipPlugin {
 	}
 
 	/**
+	 * The same for a filter that the plugin itself uses once.
+	 */
+	final protected function is_filtered_by_others( string $filter ): bool {
+		return count( array_merge( ...array_values( $GLOBALS['wp_filter'][ $filter ]->callbacks ?? array() ) ) ) > 1;
+	}
+
+	/**
 	 * @param non-empty-list<int>    $post_ids
 	 * @param non-empty-list<string> $keys
 	 *
