@@ -62,7 +62,8 @@ function with_and_without_marks( string $search, string $template ): array {
 
 	foreach ( array( true, false ) as $is_on ) {
 		update_option( OptionMarks::OPTION, array( 'on' => $is_on ) );
-		$pages[] = strstr( visited( array( 's' => $search, 'posts_per_page' => -1 ), $template ), '<main>' );
+		// What WordPress prints below the results, it prints once in a process.
+		$pages[] = strstr( strstr( visited( array( 's' => $search, 'posts_per_page' => -1 ), $template ), '<main>' ), '</main>', true );
 	}
 
 	return array(
