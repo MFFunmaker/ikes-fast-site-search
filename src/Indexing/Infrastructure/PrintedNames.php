@@ -199,7 +199,7 @@ final class PrintedNames {
 	 *
 	 * @return list<string> The names of their folders or files.
 	 */
-	private static function plugins_that_change_blocks(): array {
+	public static function plugins_that_change_blocks(): array {
 		$found = array();
 
 		foreach ( $GLOBALS['wp_filter'] as $hook => $listeners ) {
@@ -210,6 +210,11 @@ final class PrintedNames {
 			foreach ( array_merge( ...array_values( $listeners->callbacks ) ) as $listener ) {
 				$function = $listener['function'];
 				$file     = is_callable( $function ) ? wp_normalize_path( (string) ( new ReflectionFunction( Closure::fromCallable( $function ) ) )->getFileName() ) : '';
+
+				// This plugin's own only puts the line with the corrected words above the results.
+				if ( self::is_in( dirname( __DIR__, 2 ), $file ) ) {
+					continue;
+				}
 
 				// WordPress's own hide nothing that are_in() doesn't notice. Only __return_empty_string() can, and it is in this file.
 				if ( ! self::is_in( ABSPATH . WPINC, $file ) || str_ends_with( $file, '/functions.php' ) ) {

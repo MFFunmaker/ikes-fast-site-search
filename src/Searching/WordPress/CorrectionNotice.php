@@ -64,16 +64,13 @@ final class CorrectionNotice {
 		private readonly CorrectedSearch $corrected,
 	) {}
 
-	/**
-	 * @param string $template The file that WordPress is about to load for the page.
-	 */
-	public function boot( string $template ): void {
-		$this->template = new RunningTemplate( $template );
+	public function boot( RunningTemplate $template ): void {
+		$this->template = $template;
 
 		self::register_block( fn ( array $attributes, string $content, WP_Block $block ): string => $this->html( get_block_wrapper_attributes( array( 'class' => self::HTML_CLASS ) ) . ( isset( $block->context['queryId'] ) ? '' : self::REGION ) ) );
 		add_action( 'ikes_fast_site_search_show_notice', fn () => $this->show() );
 
-		if ( self::is_in( $template ) ) {
+		if ( self::is_in( $template->file ) ) {
 			return;
 		}
 
@@ -82,7 +79,7 @@ final class CorrectionNotice {
 			add_action( 'woocommerce_before_shop_loop', $this->show_above_products( ... ), 1 );
 		}
 
-		if ( RunningTemplate::is_of_blocks( $template ) ) {
+		if ( RunningTemplate::is_of_blocks( $template->file ) ) {
 			// Here nothing can be printed in between: all blocks are rendered before the page begins. The last one to change a block,
 			// because WordPress gives the classes for its layout to whatever comes first in it.
 			add_filter( 'render_block', $this->add_to_block( ... ), PHP_INT_MAX, 3 );
@@ -95,7 +92,7 @@ final class CorrectionNotice {
 		}
 
 		add_action( 'loop_start', $this->show_above_loop( ... ) );
-		add_filter( 'wp_template_enhancement_output_buffer', $this->move_out_of_list( ... ) );
+		$template->when_finished( self::moved_out_of_list( ... ) );
 	}
 
 	/**
@@ -188,11 +185,10 @@ final class CorrectionNotice {
 	}
 
 	/**
-	 * In a list only its items may stand. So when a theme begins one before its loop, the paragraph goes before it. WordPress 6.9
-	 * and newer let plugins change the finished page.
+	 * In a list only its items may stand. So when a theme begins one before its loop, the paragraph goes before it.
 	 */
-	private function move_out_of_list( mixed $page ): mixed {
-		return preg_replace( '~(<[uo]l\b[^>]*>\s*)(<p class="' . self::HTML_CLASS . '.*?</p>\n)~s', '$2$1', (string) $page, 1 ) ?? $page;
+	private static function moved_out_of_list( string $page ): string {
+		return preg_replace( '~(<[uo]l\b[^>]*>\s*)(<p class="' . self::HTML_CLASS . '.*?</p>\n)~s', '$2$1', $page, 1 ) ?? $page;
 	}
 
 	/**

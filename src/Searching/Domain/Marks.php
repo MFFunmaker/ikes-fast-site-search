@@ -23,6 +23,7 @@ final readonly class Marks {
 	 * @param string|null $text    "inherit" when somebody has measured that the theme's own color can be read on it. Without that the word
 	 *     gets black or white, and one of them can be read on every color.
 	 * @param int|null    $share
+	 * @param PassageUse  $passage Which results show the passage with the words, also when these are not marked.
 	 */
 	public function __construct(
 		public bool $is_on = true,
@@ -30,6 +31,7 @@ final readonly class Marks {
 		?string $color = null,
 		?string $text = null,
 		?int $share = null,
+		public PassageUse $passage = PassageUse::AUTOMATIC,
 	) {
 		$this->color = self::hex( $color );
 		$this->text  = $text === 'inherit' || $this->color === null ? null : self::hex( $text ) ?? self::stronger_on( $this->color );

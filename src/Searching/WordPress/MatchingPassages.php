@@ -5,6 +5,7 @@ namespace IkesFastSiteSearch\Searching\WordPress;
 use Closure;
 use IkesFastSiteSearch\Searching\Domain\Passage;
 use IkesFastSiteSearch\Searching\Domain\PassageFinder;
+use IkesFastSiteSearch\Searching\Domain\PassageUse;
 use IkesFastSiteSearch\Searching\Domain\SearchedWords;
 use IkesFastSiteSearch\Shared\Infrastructure\InlineTags;
 use WP_Post;
@@ -44,22 +45,31 @@ final class MatchingPassages {
 	/** @var array{string, string} The last excerpt that a theme got, and the text to cut it from once more. */
 	private array $given = array( '', '' );
 
-	/** @var array<int, bool> By ID: whether nothing of it may be shown but what the theme shows anyway. */
+	/** @var array<int, bool> By ID: whether only members may read it. */
 	private array $is_protected = array();
+
+	/** What marks the words in a text that stays as it is. Null when the owner wants no marks. */
+	private readonly ?MarkedHtml $marked;
 
 	private readonly Closure $remember_content;
 
 	/**
 	 * @param WP_Query                         $query           That of the page, after it has run.
 	 * @param MarkedPage|null                  $page            What marks the words, or null when the owner wants no marks.
+	 * @param PassageUse                       $passage_use     Which results show a passage.
 	 * @param Closure(list<int>): list<int>    $members_only    Which of some posts only members may read, or all of them when nobody can tell.
+	 * @param Closure(WP_Post): bool           $may_hide_parts  Whether some of what WordPress takes for an excerpt of a post may be hidden on
+	 *     its page.
 	 */
 	public function __construct(
 		private readonly WP_Query $query,
 		private readonly SearchedWords $words,
 		private readonly ?MarkedPage $page,
+		private readonly PassageUse $passage_use,
 		private readonly Closure $members_only,
+		private readonly Closure $may_hide_parts,
 	) {
+		$this->marked           = $page ? new MarkedHtml( $words, $page ) : null;
 		$this->remember_content = function ( mixed $content ): mixed {
 			$this->content = is_string( $content ) ? $content : null;
 
@@ -67,15 +77,28 @@ final class MatchingPassages {
 		};
 	}
 
-	/**
-	 * @param string $template The file that WordPress is about to load for the page.
-	 */
-	public function boot( string $template ): void {
+	public function boot( RunningTemplate $template ): void {
 		$this->page?->boot( $template );
 
 		add_filter( 'get_the_excerpt', $this->begin( ... ), PHP_INT_MIN, 2 );
 		add_filter( 'wp_trim_words', $this->cut( ... ), PHP_INT_MIN, 4 );
 		add_filter( 'get_the_excerpt', $this->end( ... ), PHP_INT_MAX );
+
+		if ( $this->marked ) {
+			add_filter( 'the_content', $this->mark_whole_text( ... ), PHP_INT_MAX );
+		}
+	}
+
+	/**
+	 * Some themes show the whole text of each result and no excerpt. With marks it shows nobody more than without.
+	 */
+	private function mark_whole_text( mixed $html ): mixed {
+		$post = get_post();
+
+		// WordPress runs the same filter for an excerpt, and blocks may run it for a part of the text.
+		$is_shown = $post && ! doing_filter( 'get_the_excerpt' ) && ! self::is_nested( 'the_content' ) && $this->is_result( $post );
+
+		return $is_shown && is_string( $html ) ? $this->marked->of( $html ) : $html;
 	}
 
 	private function begin( mixed $excerpt, mixed $post = null ): mixed {
@@ -155,7 +178,7 @@ final class MatchingPassages {
 
 		if ( is_string( $excerpt ) ) {
 			$source      = $is_passage ? $this->source : self::text( $excerpt );
-			$excerpt     = $is_passage ? $excerpt : $this->with_marks( $excerpt );
+			$excerpt     = $is_passage || ! $this->marked ? $excerpt : $this->marked->of( $excerpt );
 			$this->given = array( $excerpt, $this->shows_passage ? $source : '' );
 		}
 
@@ -165,10 +188,10 @@ final class MatchingPassages {
 	}
 
 	/**
-	 * Whether an excerpt is asked for while another one is being made, for example by a list of posts in a text.
+	 * Whether an excerpt or a text is asked for while another one is being made, for example by a list of posts in a text.
 	 */
-	private static function is_nested(): bool {
-		return count( array_keys( $GLOBALS['wp_current_filter'], 'get_the_excerpt', true ) ) > 1;
+	private static function is_nested( string $filter = 'get_the_excerpt' ): bool {
+		return count( array_keys( $GLOBALS['wp_current_filter'], $filter, true ) ) > 1;
 	}
 
 	/**
@@ -179,11 +202,26 @@ final class MatchingPassages {
 		return $this->query->in_the_loop && ( $this->query->post->ID ?? 0 ) === $post->ID && ! doing_action( 'wp_head' );
 	}
 
-	/**
-	 * With a passage for every word that somebody types, he could read a whole text piece by piece. So there is none when only
-	 * members may read it.
-	 */
 	private function shows_passage_of( WP_Post $post ): bool {
+		// An excerpt that somebody has written may be all of the text that people should see in a list.
+		$shows_passage = $this->passage_use === PassageUse::ALWAYS || ( $this->passage_use === PassageUse::AUTOMATIC && trim( $post->post_excerpt ) === '' );
+
+		/**
+		 * Filters whether a result shows the passage where the searched words stand. Otherwise it shows the excerpt that the theme
+		 * would show without this plugin, for example the one that the owner of the site has written. The words are marked in both.
+		 *
+		 * There is never a passage of a post that only members may read, or that has a part which may be hidden from some people.
+		 *
+		 * @param bool    $shows_passage Whether it does, as the owner of the site has chosen.
+		 * @param WP_Post $post          The post.
+		 */
+		$shows_passage = (bool) apply_filters( 'ikes_fast_site_search_shows_passage', $shows_passage, $post );
+
+		// With a passage for every word that somebody types, he could read a whole text piece by piece.
+		return $shows_passage && ! $this->is_for_members( $post ) && ! ( $this->may_hide_parts )( $post );
+	}
+
+	private function is_for_members( WP_Post $post ): bool {
 		if ( ! isset( $this->is_protected[ $post->ID ] ) ) {
 			// Together with the next ones.
 			$results = array_map( fn ( mixed $result ) => (int) ( $result->ID ?? $result ), array_slice( $this->query->posts, max( 0, $this->query->current_post ), self::BATCH ) );
@@ -192,18 +230,7 @@ final class MatchingPassages {
 			$this->is_protected = array_fill_keys( ( $this->members_only )( $asked ), true ) + array_fill_keys( $asked, false ) + $this->is_protected;
 		}
 
-		if ( $this->is_protected[ $post->ID ] ) {
-			return false;
-		}
-
-		/**
-		 * Filters whether a result shows the passage where the searched words stand. Otherwise it shows the excerpt that the theme
-		 * would show without this plugin, for example the one that the owner of the site has written. The words are marked in both.
-		 *
-		 * @param bool    $shows_passage Whether it does.
-		 * @param WP_Post $post          The post.
-		 */
-		return (bool) apply_filters( 'ikes_fast_site_search_shows_passage', true, $post );
+		return $this->is_protected[ $post->ID ];
 	}
 
 	/**
@@ -230,41 +257,14 @@ final class MatchingPassages {
 		return ( $passage->begins_in_middle ? '…' : '' ) . str_replace( "\n", ' ', $this->html( $passage ) ) . ( $has_more ? $more : '' );
 	}
 
-	/**
-	 * Marks the words in an excerpt that stays as it is.
-	 */
-	private function with_marks( string $html ): string {
-		if ( ! $this->page?->can_have_marks() || ! mb_check_encoding( $html ) || preg_match( '/<(?:script|style)\b/i', $html ) ) {
-			return $html;
-		}
-
-		$pieces = preg_split( '/(<[^>]*+>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE );
-
-		foreach ( $pieces as $i => $piece ) {
-			// Every second one is a tag.
-			$text   = $i % 2 === 0 && $piece !== '' ? MarkedPage::without_marks( self::decoded( $piece ) ) : '';
-			$places = $text === '' ? array() : $this->words->in( $text );
-
-			if ( $places ) {
-				$pieces[ $i ] = $this->html( Passage::of( $text, $places, 0, strlen( $text ) ) );
-			}
-		}
-
-		return implode( '', $pieces );
-	}
-
 	private function html( Passage $passage ): string {
 		$has_marks = (bool) $this->page?->can_have_marks();
 		$text      = implode( '', array_map( fn ( array $part ) => $part[1] && $has_marks ? $this->page->marked( $part[0] ) : $part[0], $passage->parts ) );
 		// Quotes stay as they are. Some themes escape once more, and then everything that is escaped here can be read on the page.
 		$html = htmlspecialchars( $text, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8' );
 
-		// What the text only writes about must not become a shortcode, as some themes run them in excerpts.
-		return (string) preg_replace_callback(
-			'~\[(?=[\x{2063}/]*+([^\s\x{2063}\x{2064}/\[\]<>&="\']++))~u',
-			fn ( array $found ) => shortcode_exists( $found[1] ) ? '&#91;' : '[',
-			$html
-		);
+		// What the text only writes about must not become a shortcode, as some themes run them in excerpts. A marked one doesn't.
+		return (string) preg_replace_callback( '~\[(?=/*+([^\s/\[\]<>&="\']++))~', fn ( array $found ) => shortcode_exists( $found[1] ) ? '&#91;' : '[', $html );
 	}
 
 	/**

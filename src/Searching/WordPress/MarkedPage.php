@@ -4,29 +4,29 @@ namespace IkesFastSiteSearch\Searching\WordPress;
 
 use IkesFastSiteSearch\Searching\Domain\Marks;
 use IkesFastSiteSearch\Shared\Infrastructure\InlineTags;
-use Throwable;
 
 /**
- * Marks words in a page whose theme takes all tags out of its excerpts, or shows them as text.
+ * Marks words in a page whose theme takes all tags out of its texts, or shows them as text.
  *
  * Until the page is finished, two characters that nobody sees stand around each word. Only then they become tags. What a theme
- * has put into an attribute, a script or the like only loses them, and so does what it has cut in the middle. If the finished
- * page never gets here, nobody sees that there was something.
+ * has put into an attribute, a script or the like only loses them, and so does what it has cut in the middle. Where nobody can
+ * change the finished page, there are none.
  */
 final class MarkedPage {
 
-	/** Two invisible signs for formulas. Nothing takes them out, and no text has them. */
-	private const string BEGIN = "\u{2063}";
-	private const string END   = "\u{2064}";
+	/**
+	 * From here to the last one, Unicode has no characters, and browsers show nothing for them. So no text has any. Each page gets
+	 * two others. Otherwise somebody could write them into the address of a search, and have that taken out of the page.
+	 */
+	private const int FIRST = 0xE01F0;
+	private const int LAST  = 0xE0FFF;
 
-	/** What is left of one of them when a theme has cut a text after so many bytes. */
-	private const string HALF = '\xE2(?:\x81)?(?![\x80-\xBF])';
-
-	/** Both, also as they are written in JSON, in an address and in HTML. */
-	private const string ANY = '~\xE2\x81[\xA3\xA4]|\\\\u206[34]|%E2%81%A[34]|&\#(?:829[12]|x206[34]);|&(?:ic|InvisibleComma);|' . self::HALF . '~i';
-
-	/** Where no tag may stand. Each one goes up to its end, or where that is missing only to the end of its first tag. */
+	/** Where no tag may stand. */
 	private const string NO_TAGS = 'script|style|title|textarea|select|svg|math|iframe|noembed|noframes|xmp';
+
+	private readonly string $begin;
+
+	private readonly string $end;
 
 	private readonly RunningTemplate $template;
 
@@ -34,21 +34,20 @@ final class MarkedPage {
 
 	private bool $has_marks = false;
 
-	public function __construct( private readonly Marks $marks ) {}
+	public function __construct( private readonly Marks $marks ) {
+		// An even number, so that both begin with the same three bytes.
+		$number      = 2 * random_int( intdiv( self::FIRST, 2 ), intdiv( self::LAST, 2 ) );
+		$this->begin = mb_chr( $number, 'UTF-8' );
+		$this->end   = mb_chr( $number + 1, 'UTF-8' );
+	}
 
-	/**
-	 * @param string $template The file that WordPress is about to load for the page.
-	 */
-	public function boot( string $template ): void {
-		if ( function_exists( 'wp_start_template_enhancement_output_buffer' ) ) {
-			add_filter( 'wp_template_enhancement_output_buffer', fn ( mixed $page ): mixed => is_string( $page ) ? $this->finished( $page ) : $page );
-		} else {
-			// Before WordPress 6.9 there is none. This one can't be sent in parts either, because the style comes before the words.
-			ob_start( $this->finish( ... ), 0, PHP_OUTPUT_HANDLER_STDFLAGS ^ PHP_OUTPUT_HANDLER_FLUSHABLE );
-		}
-
-		$this->template = new RunningTemplate( $template );
+	public function boot( RunningTemplate $template ): void {
+		$this->template = $template;
 		$this->is_utf8  = preg_match( '/^utf-?8$/i', (string) get_option( 'blog_charset' ) ) === 1;
+
+		$template->when_finished( fn ( string $page, bool $is_html ): string => $this->has_marks && $is_html ? $this->with_tags( $page ) : $page );
+		// On its own, so that nothing of them is left if the other one fails.
+		$template->when_finished( fn ( string $page ): string => $this->has_marks ? $this->without_rest( $page ) : $page );
 
 		add_filter( 'esc_html', $this->escape_whole( ... ), 10, 2 );
 		add_filter( 'attribute_escape', $this->escape_whole( ... ), 10, 2 );
@@ -58,23 +57,42 @@ final class MarkedPage {
 	 * Whether what is printed now can have marks.
 	 */
 	public function can_have_marks(): bool {
-		return $this->is_utf8 && $this->template->is_in_page() && ! wp_is_json_request();
+		return $this->is_utf8 && $this->template->is_held() && $this->template->is_in_page() && ! wp_is_json_request();
 	}
 
 	/**
-	 * @param string $word Plain text or HTML.
+	 * @param string $word Plain text, or HTML with tags that don't end a word.
 	 */
 	public function marked( string $word ): string {
 		$this->has_marks = true;
 
-		return self::BEGIN . $word . self::END;
+		// A mark can't begin in one element and end in another.
+		return $this->begin . preg_replace( InlineTags::pattern(), "$this->end\$0$this->begin", $word ) . $this->end;
 	}
 
 	/**
 	 * A text in which none of these characters stands for a mark yet.
 	 */
 	public static function without_marks( string $text ): string {
-		return str_replace( array( self::BEGIN, self::END ), '', $text );
+		return (string) preg_replace( sprintf( '/[\x{%X}-\x{%X}]/u', self::FIRST, self::LAST ), '', $text );
+	}
+
+	/**
+	 * What in a page is no text, for a pattern with "~i". It is stepped over, and ends where it ends for a browser. What has no end
+	 * goes on to the end of the page.
+	 *
+	 * @param string $more Names of more elements of which nothing counts as text, such as "|form".
+	 */
+	public static function no_text( string $more = '' ): string {
+		$name_ends = '(?=[\s/>])';
+		// In a value with quotes around it, a ">" ends no tag.
+		$attributes = '(?:[^=>]++|=\s*+(?:"[^"]*+(?:"|\z)|\'[^\']*+(?:\'|\z)|[^\s>]*+))*+';
+
+		return '(?:<!--[^-]*+(?:-(?!->)[^-]*+)*+(?:-->|\z)'
+			. '|<(' . self::NO_TAGS . $more . ")$name_ends$attributes>[^<]*+(?:<(?!/\\1$name_ends)[^<]*+)*+(?:</\\1[^>]*+>|\\z)"
+			. "|</?+[a-z]$attributes>?+"
+			// These are comments for a browser.
+			. '|<[!?/][^>]*+>?+)(*SKIP)(*FAIL)';
 	}
 
 	/**
@@ -85,44 +103,14 @@ final class MarkedPage {
 			return $escaped;
 		}
 
-		$whole = preg_replace( '~' . self::HALF . '~', '', $text );
+		$whole = preg_replace( '~' . $this->half() . '~', '', $text );
 
 		return $whole === $text ? $escaped : esc_html( (string) $whole );
 	}
 
-	/**
-	 * @param int $phase Why PHP asks for it.
-	 */
-	private function finish( string $page, int $phase ): string {
-		// Somebody throws it away, most likely to show an error instead.
-		if ( $phase & PHP_OUTPUT_HANDLER_CLEAN ) {
-			return $page;
-		}
-
-		try {
-			return $this->finished( $page, self::is_html() );
-		} catch ( Throwable ) {
-			return $page;
-		}
-	}
-
-	private function finished( string $page, bool $is_html = true ): string {
-		if ( ! $this->has_marks ) {
-			return $page;
-		}
-
-		$this->has_marks = false;
-		$marked          = $is_html ? $this->with_tags( $page ) : $page;
-
-		return preg_replace( self::ANY, '', $marked ) ?? $marked;
-	}
-
 	private function with_tags( string $page ): string {
-		$attributes = sprintf( InlineTags::ATTRIBUTES, '<>' );
-		$no_text    = '(?:<!--[^-]*+(?:-(?!->)[^-]*+)*+-->'
-			. '|<(' . self::NO_TAGS . ")\\b$attributes>[^<]*+(?:<(?!/\\1\\b)[^<]*+)*+</\\1\\b[^>]*+>"
-			. "|</?+[a-z]$attributes>)(*SKIP)(*FAIL)";
-		$marked     = preg_replace( "~$no_text|" . self::BEGIN . '([^<]*?)' . self::END . '~i', '<mark class="' . MarkStyle::HTML_CLASS . '">$2</mark>', $page, -1, $count );
+		$no_text = self::no_text();
+		$marked  = preg_replace( "~$no_text|$this->begin((?:(?!$this->begin|$this->end)[^<])++)$this->end~i", '<mark class="' . MarkStyle::HTML_CLASS . '">$2</mark>', $page, -1, $count );
 
 		if ( $marked === null || ! $count ) {
 			return $page;
@@ -134,18 +122,41 @@ final class MarkedPage {
 	}
 
 	/**
-	 * Whether a browser takes what is sent for a page.
+	 * Takes out what has not become a tag, in every way in which a theme may have written it. What is left is to the last byte what
+	 * the theme would have written without it.
 	 */
-	private static function is_html(): bool {
-		$type = (string) ini_get( 'default_mimetype' );
+	private function without_rest( string $page ): string {
+		return preg_replace( '~' . self::written( $this->begin ) . '|' . self::written( $this->end ) . '|' . $this->half() . '~i', '', $page )
+			?? str_replace( array( $this->begin, $this->end ), '', $page );
+	}
 
-		foreach ( headers_list() as $header ) {
-			if ( stripos( $header, 'content-type:' ) === 0 ) {
-				$type = substr( $header, 13 );
-				break;
-			}
+	/**
+	 * @return string A pattern for one of them as it is, in JSON, in an address and as HTML.
+	 */
+	private static function written( string $sign ): string {
+		$bytes = str_split( strtoupper( bin2hex( $sign ) ), 2 );
+		// JSON has two for it: "\udb40\uddf0".
+		[ , $first, $second ] = explode( '\\', trim( (string) wp_json_encode( $sign ), '"' ) );
+		// An address in another one has "%25" for each "%".
+		$written = $sign . '|(%(?:25)*+)' . implode( '\g{-1}', $bytes ) . sprintf( '|&(?:amp;)*+#(?:%1$d|x0*+%1$x);', mb_ord( $sign, 'UTF-8' ) );
+
+		// In JSON as it is, in JSON in an address, and in one in another one.
+		foreach ( array( '\\\\', '%5C', '%255C' ) as $slash ) {
+			// Each time that JSON is put into other JSON there are twice as many backslashes, and as many before the first as before the
+			// second. More before the first are of the text itself. These come in pairs, and none of them may be taken away: the one
+			// that is left would take away the meaning of the quote that comes next.
+			$written .= "|(?<!$slash)(?=(?:$slash)++$first((?:$slash)++)$second)(?:\\g{-1}\\g{-1})*+\\K\\g{-1}$first\\g{-1}$second";
 		}
 
-		return preg_match( '~^\s*(?:text/html|application/xhtml\+xml)\s*(?:;|$)~i', $type ) === 1;
+		return $written;
+	}
+
+	/**
+	 * @return string A pattern for what is left of one of them when a theme has cut a text after so many bytes.
+	 */
+	private function half(): string {
+		[ $first, $second, $third ] = str_split( $this->begin );
+
+		return "$first(?:$second(?:$third)?)?(?![\\x80-\\xBF])";
 	}
 }

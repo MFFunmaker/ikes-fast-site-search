@@ -3,7 +3,6 @@
 namespace IkesFastSiteSearch\Indexing\Infrastructure;
 
 use IkesFastSiteSearch\Indexing\Application\Contracts\Field;
-use WP_Block_Type_Registry;
 
 /**
  * Gets from the fields of posts the words that a visitor sees who is not logged in.
@@ -28,46 +27,6 @@ final readonly class ShownText {
 
 	/** Bytes of a post as it is stored. One with more may need more time or memory than PHP has, so only the background reads it. */
 	public const int LONG = 200_000;
-
-	/** Settings of blocks that keep nobody from seeing them. */
-	private const array HARMLESS = array(
-		'align'             => true,
-		'alt'               => true,
-		'aspectRatio'       => true,
-		'backgroundColor'   => true,
-		'borderColor'       => true,
-		'categories'        => true,
-		'columns'           => true,
-		'dimRatio'          => true,
-		'dropCap'           => true,
-		'fontFamily'        => true,
-		'fontSize'          => true,
-		'gradient'          => true,
-		'height'            => true,
-		'id'                => true,
-		'isStackedOnMobile' => true,
-		'layout'            => true,
-		'level'             => true,
-		'linkDestination'   => true,
-		'linkTo'            => true,
-		'mediaId'           => true,
-		'mediaLink'         => true,
-		'mediaType'         => true,
-		'metadata'          => true,
-		'minHeight'         => true,
-		'name'              => true,
-		'ordered'           => true,
-		'overlayColor'      => true,
-		'patternName'       => true,
-		'sizeSlug'          => true,
-		'style'             => true,
-		'tagName'           => true,
-		'textAlign'         => true,
-		'textColor'         => true,
-		'url'               => true,
-		'verticalAlignment' => true,
-		'width'             => true,
-	);
 
 	private PostText $stored;
 
@@ -222,21 +181,7 @@ final readonly class ShownText {
 		$html = '';
 
 		foreach ( $blocks as $block ) {
-			$name     = (string) $block['blockName'];
-			$settings = (array) $block['attrs'];
-			$all      = $settings + (array) ( $settings['metadata'] ?? array() );
-			// What stands between two blocks has no name.
-			$is_of_a_plugin = $name !== '' && ! PrintedNames::is_stored( $name );
-
-			if ( isset( $all['bindings'] ) || isset( $all['blockVisibility'] ) || ( $this->hides_blocks && ( $is_of_a_plugin || array_diff_key( $all, self::HARMLESS ) ) ) ) {
-				$html .= self::tags_in( $block, $names );
-				continue;
-			}
-
-			$type = WP_Block_Type_Registry::get_instance()->get_registered( $name );
-
-			// Such a block may show what is inside of it to some visitors only. Some plugins don't tell the admin that they have one.
-			if ( $is_of_a_plugin && ( $type ? $type->is_dynamic() : is_admin() ) ) {
+			if ( HiddenBlocks::may_hide( $block, $this->hides_blocks ) ) {
 				$html .= self::tags_in( $block, $names );
 				continue;
 			}

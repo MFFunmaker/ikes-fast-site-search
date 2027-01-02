@@ -19,6 +19,7 @@ use IkesFastSiteSearch\Indexing\Domain\IndexStates;
 use IkesFastSiteSearch\Indexing\Domain\Storage;
 use IkesFastSiteSearch\Indexing\Infrastructure\AddedFields;
 use IkesFastSiteSearch\Indexing\Infrastructure\ChangeNotes;
+use IkesFastSiteSearch\Indexing\Infrastructure\HiddenBlocks;
 use IkesFastSiteSearch\Indexing\Infrastructure\MembersOnly;
 use IkesFastSiteSearch\Indexing\Infrastructure\OptionIndexStates;
 use IkesFastSiteSearch\Indexing\Infrastructure\OptionSelections;
@@ -42,6 +43,7 @@ use IkesFastSiteSearch\Shared\Infrastructure\Lock;
 use IkesFastSiteSearch\Shared\Infrastructure\RiskyWork;
 use Throwable;
 use WeakMap;
+use WP_Post;
 use wpdb;
 
 /**
@@ -191,6 +193,13 @@ final class IndexingModule {
 		} catch ( DatabaseError ) {
 			return $post_ids;
 		}
+	}
+
+	/**
+	 * Whether a part of a post may be kept from some visitors that WordPress still puts into its excerpts.
+	 */
+	public function may_hide_parts_of( WP_Post $post ): bool {
+		return HiddenBlocks::may_surround_text_in( $post->post_content );
 	}
 
 	/**

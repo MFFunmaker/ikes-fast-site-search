@@ -4,10 +4,11 @@ namespace IkesFastSiteSearch\Searching\Infrastructure;
 
 use IkesFastSiteSearch\Searching\Domain\MarkLook;
 use IkesFastSiteSearch\Searching\Domain\Marks;
+use IkesFastSiteSearch\Searching\Domain\PassageUse;
 
 /**
- * Keeps how words are marked in an option of its own: an array with "on", "look", "color", and with "text" and "share" what the
- * settings page has measured in the theme.
+ * Keeps how words are marked in an option of its own: an array with "on", "look", "color", with "text" and "share" what the
+ * settings page has measured in the theme, and with "passage" which results show the passage with the words.
  */
 final readonly class OptionMarks {
 
@@ -28,7 +29,8 @@ final readonly class OptionMarks {
 			MarkLook::tryFrom( $text( 'look' ) ?? '' ) ?? MarkLook::COLOR,
 			$text( 'color' ),
 			$text( 'text' ),
-			is_numeric( $saved['share'] ?? null ) ? (int) $saved['share'] : null
+			is_numeric( $saved['share'] ?? null ) ? (int) $saved['share'] : null,
+			PassageUse::tryFrom( $text( 'passage' ) ?? '' ) ?? PassageUse::AUTOMATIC
 		);
 	}
 }

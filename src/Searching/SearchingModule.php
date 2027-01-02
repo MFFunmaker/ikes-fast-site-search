@@ -66,7 +66,7 @@ final class SearchingModule {
 	private function passages( WP_Query $query, SearchedWords $words ): MatchingPassages {
 		$marks = OptionMarks::current();
 
-		return new MatchingPassages( $query, $words, $marks->is_on ? new MarkedPage( $marks ) : null, $this->indexing->members_only_among( ... ) );
+		return new MatchingPassages( $query, $words, $marks->is_on ? new MarkedPage( $marks ) : null, $marks->passage, $this->indexing->members_only_among( ... ), $this->indexing->may_hide_parts_of( ... ) );
 	}
 
 	/**

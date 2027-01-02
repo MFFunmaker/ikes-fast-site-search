@@ -488,18 +488,17 @@ final class SearchReplacement {
 	 * Only pages that are made from a template get here. Feeds, the REST API and the admin area don't.
 	 */
 	private function prepare_page( mixed $template ): mixed {
-		$query = $GLOBALS['wp_the_query'];
-		$words = ( $this->searches[ $query ] ?? null )?->words;
+		$query     = $GLOBALS['wp_the_query'];
+		$words     = ( $this->searches[ $query ] ?? null )?->words;
+		$corrected = $this->corrected( $query );
+		$running   = $words && $query->posts ? new RunningTemplate( (string) $template ) : null;
 
-		// First, because without WordPress's own buffer for the page this begins one, and the notice counts them.
-		if ( $words && $query->posts && $this->passages ) {
-			( $this->passages )( $query, $words )->boot( (string) $template );
+		if ( $running && $this->passages ) {
+			( $this->passages )( $query, $words )->boot( $running );
 		}
 
-		$corrected = $this->corrected( $query );
-
-		if ( $corrected ) {
-			( new CorrectionNotice( $query, $corrected ) )->boot( (string) $template );
+		if ( $running && $corrected ) {
+			( new CorrectionNotice( $query, $corrected ) )->boot( $running );
 		} elseif ( str_contains( (string) ( $GLOBALS['_wp_current_template_content'] ?? '' ), 'wp:ikes-fast-site-search/' ) ) {
 			// Only then, because all other pages load nothing of the notice.
 			CorrectionNotice::leave_empty( (string) $template );
