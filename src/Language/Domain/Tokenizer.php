@@ -17,8 +17,8 @@ final readonly class Tokenizer {
 	/** "3006" is another way to write "30-06", but "32" is not one of "3-2". */
 	private const int SHORTEST_JOINED_NUMBER = 4;
 
-	/** Scripts written without spaces between words. */
-	private const string UNSPACED = '\p{Han}\p{Hiragana}\p{Katakana}\p{Thai}\p{Lao}\p{Khmer}\p{Myanmar}';
+	/** Scripts written without spaces between words, to be put into a class of characters. */
+	public const string UNSPACED = '\p{Han}\p{Hiragana}\p{Katakana}\p{Thai}\p{Lao}\p{Khmer}\p{Myanmar}';
 
 	/** Articles and pronouns that lose their vowel before another: "l'homme" is "le homme". */
 	private const array ELISIONS = array(
@@ -183,30 +183,18 @@ final readonly class Tokenizer {
 	}
 
 	/**
-	 * @return list<string> Letters and digits, with single - _ . / between them.
+	 * A text with its letters as the terms have them: small, without accents, and without what nobody sees. All words stay in
+	 * their places.
 	 */
-	private function written_words( string $text ): array {
-		$has_non_ascii = preg_match( '/[\x80-\xFF]/', $text ) === 1;
-
-		if ( $has_non_ascii ) {
-			$folded        = strtr( $text, self::ASCII_PUNCTUATION );
-			$has_non_ascii = preg_match( '/[\x80-\xFF]/', $folded ) === 1;
-
-			if ( ! $has_non_ascii ) {
-				$text = $folded;
-			}
+	public function folded( string $text ): string {
+		if ( ! preg_match( '/[\x80-\xFF]/', $text ) ) {
+			return strtolower( $text );
 		}
 
-		if ( ! $has_non_ascii ) {
-			$text = strtolower( $text );
+		$folded = strtr( $text, self::ASCII_PUNCTUATION );
 
-			if ( strpbrk( $text, "'," ) !== false ) {
-				$text = preg_replace( array_keys( $this->ascii_rules ), array_values( $this->ascii_rules ), $text ) ?? $text;
-			}
-
-			preg_match_all( '~[a-z0-9]++(?:[-_./][a-z0-9]++)*+~', $text, $matches );
-
-			return $matches[0];
+		if ( ! preg_match( '/[\x80-\xFF]/', $folded ) ) {
+			return strtolower( $folded );
 		}
 
 		$text = mb_strtolower( $this->accents->fold( mb_scrub( $text ) ) );
@@ -215,7 +203,16 @@ final readonly class Tokenizer {
 			$text = strtr( preg_replace( self::UNWRITTEN, '', $text ) ?? $text, self::SAME_LETTERS );
 		}
 
-		// Re-enter pure ASCII fast path if accent folding & diacritic stripping made the text pure ASCII.
+		return $text;
+	}
+
+	/**
+	 * @return list<string> Letters and digits, with single - _ . / between them.
+	 */
+	private function written_words( string $text ): array {
+		$text = $this->folded( $text );
+
+		// Most texts are plain ASCII by now, where everything is faster.
 		if ( ! preg_match( '/[\x80-\xFF]/', $text ) ) {
 			if ( strpbrk( $text, "'," ) !== false ) {
 				$text = preg_replace( array_keys( $this->ascii_rules ), array_values( $this->ascii_rules ), $text ) ?? $text;

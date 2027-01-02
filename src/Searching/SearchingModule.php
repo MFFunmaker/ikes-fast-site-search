@@ -13,11 +13,15 @@ use IkesFastSiteSearch\Searching\Application\PreviewSearch;
 use IkesFastSiteSearch\Searching\Application\SearchPosts;
 use IkesFastSiteSearch\Searching\Application\TuneSearch;
 use IkesFastSiteSearch\Searching\Domain\Rule;
+use IkesFastSiteSearch\Searching\Domain\SearchedWords;
 use IkesFastSiteSearch\Searching\Infrastructure\IndexDictionary;
 use IkesFastSiteSearch\Searching\Infrastructure\IndexOccurrences;
+use IkesFastSiteSearch\Searching\Infrastructure\OptionMarks;
 use IkesFastSiteSearch\Searching\Infrastructure\OptionTunings;
 use IkesFastSiteSearch\Searching\Infrastructure\PostsLeftOut;
 use IkesFastSiteSearch\Searching\WordPress\CorrectionNotice;
+use IkesFastSiteSearch\Searching\WordPress\MarkedPage;
+use IkesFastSiteSearch\Searching\WordPress\MatchingPassages;
 use IkesFastSiteSearch\Searching\WordPress\SearchReplacement;
 use IkesFastSiteSearch\Searching\WordPress\SiteEngine;
 use IkesFastSiteSearch\Searching\WordPress\SiteLeftOut;
@@ -27,6 +31,7 @@ use IkesFastSiteSearch\Searching\WordPress\TablePressSearch;
 use IkesFastSiteSearch\Shared\Infrastructure\Database;
 use IkesFastSiteSearch\Shared\Infrastructure\DatabaseError;
 use WeakMap;
+use WP_Query;
 use WP_Screen;
 use wpdb;
 
@@ -52,10 +57,16 @@ final class SearchingModule {
 		$tables = new TablePressSearch();
 
 		$tables->boot();
-		( new SearchReplacement( $this->site( ... ), $this->database( ... ), $tables, fn () => $this->posts_left_out( OptionTunings::rules() ), $this->indexing->has_membership_protection( ... ), $this->indexing->notice( ... ) ) )->boot();
+		( new SearchReplacement( $this->site( ... ), $this->database( ... ), $tables, fn () => $this->posts_left_out( OptionTunings::rules() ), $this->indexing->has_membership_protection( ... ), $this->indexing->notice( ... ), $this->passages( ... ) ) )->boot();
 
 		add_action( 'current_screen', $this->offer_notice( ... ) );
 		add_action( 'rest_api_init', $this->draw_notice( ... ) );
+	}
+
+	private function passages( WP_Query $query, SearchedWords $words ): MatchingPassages {
+		$marks = OptionMarks::current();
+
+		return new MatchingPassages( $query, $words, $marks->is_on ? new MarkedPage( $marks ) : null, $this->indexing->members_only_among( ... ) );
 	}
 
 	/**
@@ -198,6 +209,7 @@ final class SearchingModule {
 	 */
 	public function uninstall(): void {
 		delete_option( OptionTunings::OPTION );
+		delete_option( OptionMarks::OPTION );
 		delete_post_meta_by_key( PostsLeftOut::SINGLE );
 	}
 }

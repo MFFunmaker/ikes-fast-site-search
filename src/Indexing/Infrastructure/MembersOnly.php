@@ -116,6 +116,7 @@ final readonly class MembersOnly {
 		$request     = $_REQUEST; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Temporarily saved and cleared to evaluate anonymous visibility.
 		$has_header  = array_key_exists( 'HTTP_COOKIE', $_SERVER );
 		$http_cookie = $has_header ? $_SERVER['HTTP_COOKIE'] : null;
+		$running     = $GLOBALS['wp_current_filter'];
 		$query       = new WP_Query();
 		$page        = self::show_page( $query, $query, null );
 		$found       = array();
@@ -135,6 +136,9 @@ final readonly class MembersOnly {
 				}
 			}
 		} finally {
+			// A filter that ends with an error stays on this list, and then the rest of the page would think that others still run.
+			$GLOBALS['wp_current_filter'] = $running; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- It is put back.
+
 			$_COOKIE  = $cookies;
 			$_REQUEST = $request;
 
@@ -198,7 +202,8 @@ final readonly class MembersOnly {
 		 * author, which everybody sees, so nobody finds them by a word of their text. Nobody is logged in while this is
 		 * asked and no page is shown, whoever saves a post and wherever.
 		 *
-		 * Answer in every request, because any of them may work on the index. When your answer changes, do_action(
+		 * Answer in every request, because any of them may work on the index, and because a page of results asks before it shows
+		 * the passages where the searched words stand. When your answer changes, do_action(
 		 * 'ikes_fast_site_search_reindex', $post_ids ) has the posts read again soon. Without it that takes up to an hour.
 		 *
 		 * @param list<int> $members_only The posts that a membership plugin keeps for its members, if it is one that this

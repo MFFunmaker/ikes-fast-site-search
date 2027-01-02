@@ -7,6 +7,7 @@ use IkesFastSiteSearch\Language\Domain\Analysis;
 use IkesFastSiteSearch\Searching\Application\SearchPosts;
 use IkesFastSiteSearch\Searching\Domain\Breadth;
 use IkesFastSiteSearch\Searching\Domain\Engine;
+use IkesFastSiteSearch\Searching\Domain\SearchedWords;
 use IkesFastSiteSearch\Searching\Infrastructure\PostOrder;
 use IkesFastSiteSearch\Searching\Infrastructure\QueryEligibility;
 use IkesFastSiteSearch\Shared\Infrastructure\Cache;
@@ -115,13 +116,14 @@ final readonly class SiteSearch {
 	/**
 	 * All posts that a search finds, for WordPress to do with them what the index can't.
 	 *
-	 * @return array{list<int>, array<mixed>}|null The posts, and what corrections() needs. Null when the search has no words.
+	 * @return array{list<int>, array<mixed>, list<list<string>>}|null The posts, and what corrections() and words() need. Null when
+	 *     the search has no words.
 	 */
 	public function all( WP_Query $query, WordPressSearch $search, QueryEligibility $eligibility ): ?array {
 		$engine  = $this->engine( $query, $search );
 		$ranking = ( $this->search_posts )( (string) $query->get( 's' ), $engine, $eligibility, Breadth::OTHER_ORDER );
 
-		return $ranking ? array( $ranking->posts(), $this->search_posts->corrections( $ranking, $ranking->posts(), $engine ) ) : null;
+		return $ranking ? array( $ranking->posts(), $this->search_posts->corrections( $ranking, $ranking->posts(), $engine ), $ranking->patterns() ) : null;
 	}
 
 	/**
@@ -129,8 +131,8 @@ final readonly class SiteSearch {
 	 * @param PostOrder|null   $order   Null for the best first.
 	 * @param GraphQLPage|null $graphql Where the page is, when WPGraphQL asks for it.
 	 *
-	 * @return array{list<int>, int, array<mixed>}|null The posts of the page, how many there are on all pages, and what
-	 *     corrections() needs. Null when WordPress has to answer.
+	 * @return array{list<int>, int, array<mixed>, list<list<string>>}|null The posts of the page, how many there are on all pages,
+	 *     and what corrections() and words() need. Null when WordPress has to answer.
 	 */
 	public function page( WP_Query $query, WordPressSearch $search, QueryEligibility $eligibility, int $skipped, ?int $count, ?PostOrder $order = null, ?GraphQLPage $graphql = null ): ?array {
 		$engine  = $this->engine( $query, $search );
@@ -207,7 +209,7 @@ final readonly class SiteSearch {
 		} while ( $is_short );
 
 		$page  = $count === null ? $page : array_slice( $page, 0, $count );
-		$found = array( $page, $total, $this->search_posts->corrections( $all, array_slice( $page, 0, self::MOST_CORRECTED ), $engine ) );
+		$found = array( $page, $total, $this->search_posts->corrections( $all, array_slice( $page, 0, self::MOST_CORRECTED ), $engine ), $all->patterns() );
 
 		if ( $key !== null && count( $found[0] ) <= self::MOST_KEPT && Cache::may_keep( $version ) ) {
 			wp_cache_set( $key, $found, Cache::GROUP, HOUR_IN_SECONDS );
@@ -221,6 +223,13 @@ final readonly class SiteSearch {
 	 */
 	public function corrections( array $found ): ?Corrections {
 		return $found ? new Corrections( $found, $this->analysis ) : null;
+	}
+
+	/**
+	 * @param list<list<string>> $patterns As page() and all() give them.
+	 */
+	public function words( array $patterns ): ?SearchedWords {
+		return $patterns ? new SearchedWords( $patterns, $this->analysis->tokenizer ) : null;
 	}
 
 	/**
@@ -290,6 +299,6 @@ final readonly class SiteSearch {
 		// WordPress writes "%" in another way in every request.
 		$request = $GLOBALS['wpdb']->remove_placeholder_escape( (string) wp_json_encode( $request ) );
 
-		return 'results:' . md5( "$request\0{$this->index->revision()}\0$version" );
+		return 'found:' . md5( "$request\0{$this->index->revision()}\0$version" );
 	}
 }

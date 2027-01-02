@@ -54,8 +54,7 @@ final class CorrectionNotice {
 
 	private bool $is_shown = false;
 
-	/** How many output buffers there are when the template begins. */
-	private int $buffers = 0;
+	private readonly RunningTemplate $template;
 
 	/**
 	 * @param WP_Query $query That of the page.
@@ -69,6 +68,8 @@ final class CorrectionNotice {
 	 * @param string $template The file that WordPress is about to load for the page.
 	 */
 	public function boot( string $template ): void {
+		$this->template = new RunningTemplate( $template );
+
 		self::register_block( fn ( array $attributes, string $content, WP_Block $block ): string => $this->html( get_block_wrapper_attributes( array( 'class' => self::HTML_CLASS ) ) . ( isset( $block->context['queryId'] ) ? '' : self::REGION ) ) );
 		add_action( 'ikes_fast_site_search_show_notice', fn () => $this->show() );
 
@@ -81,7 +82,7 @@ final class CorrectionNotice {
 			add_action( 'woocommerce_before_shop_loop', $this->show_above_products( ... ), 1 );
 		}
 
-		if ( self::is_of_blocks( $template ) ) {
+		if ( RunningTemplate::is_of_blocks( $template ) ) {
 			// Here nothing can be printed in between: all blocks are rendered before the page begins. The last one to change a block,
 			// because WordPress gives the classes for its layout to whatever comes first in it.
 			add_filter( 'render_block', $this->add_to_block( ... ), PHP_INT_MAX, 3 );
@@ -93,13 +94,6 @@ final class CorrectionNotice {
 			add_action( $hook, fn () => $this->show(), $priority );
 		}
 
-		$count_buffers = function (): void {
-			$this->buffers = ob_get_level();
-		};
-
-		// WordPress 6.9 and newer may begin one right before the template.
-		$count_buffers();
-		add_action( 'wp_before_include_template', $count_buffers, PHP_INT_MAX );
 		add_action( 'loop_start', $this->show_above_loop( ... ) );
 		add_filter( 'wp_template_enhancement_output_buffer', $this->move_out_of_list( ... ) );
 	}
@@ -114,15 +108,11 @@ final class CorrectionNotice {
 		}
 	}
 
-	private static function is_of_blocks( string $template ): bool {
-		return basename( $template ) === 'template-canvas.php';
-	}
-
 	/**
 	 * Whether an owner has put the block somewhere in the template.
 	 */
 	private static function is_in( string $template ): bool {
-		return self::is_of_blocks( $template ) && has_block( self::BLOCK, (string) ( $GLOBALS['_wp_current_template_content'] ?? '' ) );
+		return RunningTemplate::is_of_blocks( $template ) && has_block( self::BLOCK, (string) ( $GLOBALS['_wp_current_template_content'] ?? '' ) );
 	}
 
 	/**
@@ -185,11 +175,7 @@ final class CorrectionNotice {
 	}
 
 	private function show_above_loop( mixed $query ): void {
-		// Some plugins read the posts for the head of the page. And a template without a head answers a script, mostly in JSON. But
-		// with Blade the head is made last, and what is made before is held back in a buffer until then.
-		$is_in_page = did_action( 'wp_head' ) ? ! doing_action( 'wp_head' ) : ob_get_level() > $this->buffers;
-
-		if ( $query === $this->query && $is_in_page ) {
+		if ( $query === $this->query && $this->template->is_in_page() ) {
 			$this->show( self::CLASSES_OF_THEMES[ get_template() ] ?? '' );
 		}
 	}

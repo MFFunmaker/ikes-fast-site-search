@@ -115,6 +115,26 @@ final readonly class Reading {
 	}
 
 	/**
+	 * What to look for in a text to show where it meets this.
+	 *
+	 * @param string $typed The term that was typed.
+	 *
+	 * @return list<string> The terms. Those that only go on where the typed one ends are one together: "remi*".
+	 */
+	public function patterns( string $typed ): array {
+		$patterns = array();
+
+		foreach ( $this->closeness as $term => $closeness ) {
+			// "wif" is the beginning of "wifi", but its part "wi" begins much more.
+			$goes_on = ! $this->is_whole && (string) $term !== $typed && in_array( $closeness, array( Closeness::BEGINNING, Closeness::SAME ), true );
+
+			$patterns[ $goes_on ? "$typed*" : $term ] = true;
+		}
+
+		return array_map( strval( ... ), array_keys( $patterns ) );
+	}
+
+	/**
 	 * @return array<int|string, float> The weight of each term.
 	 */
 	public function weights(): array {

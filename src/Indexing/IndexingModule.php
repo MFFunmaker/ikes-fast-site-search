@@ -171,6 +171,29 @@ final class IndexingModule {
 	}
 
 	/**
+	 * Asks the membership plugins themselves, because the index may not have heard of a new rule yet.
+	 *
+	 * @param list<int> $post_ids
+	 *
+	 * @return list<int> Those of them that only members may read, or all of them when nobody can tell.
+	 */
+	public function members_only_among( array $post_ids ): array {
+		if ( MembersOnly::unknown_here() ) {
+			return $post_ids;
+		}
+
+		if ( ! MembersOnly::is_active() ) {
+			return array();
+		}
+
+		try {
+			return ( new MembersOnly( $this->database(), $GLOBALS['wpdb'] ) )->among( $post_ids );
+		} catch ( DatabaseError ) {
+			return $post_ids;
+		}
+	}
+
+	/**
 	 * Has somebody look soon whether the current site needs another index, because its code has changed, and whether others
 	 * may read its posts than before. Otherwise that happens every hour.
 	 *
