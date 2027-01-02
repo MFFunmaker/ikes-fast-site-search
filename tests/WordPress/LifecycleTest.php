@@ -116,6 +116,7 @@ it( 'leaves nothing behind when it is deleted', function () {
 	update_post_meta( $id, PostsLeftOut::SINGLE, '1' );
 	update_option( 'ikes_fast_site_search_tuning', array( 'weights' => array( 'title' => 9 ), 'synonyms' => array(), 'rules' => array( 'older:2:post' ) ) );
 	update_option( 'ikes_fast_site_search_selection', array( 'left_out_types' => array(), 'meta_keys' => array( 'colour' ) ) );
+	update_option( 'ikes_fast_site_search_marks', array( 'on' => true, 'look' => 'line', 'color' => 'auto' ) );
 	hourly_check();
 	turn_off();
 	$hooks = array_keys( $GLOBALS['wp_filter'] );

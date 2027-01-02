@@ -7,8 +7,13 @@ use IkesFastSiteSearch\Indexing\Infrastructure\WpdbStorage;
 use IkesFastSiteSearch\Language\Domain\EnglishStemmer;
 use IkesFastSiteSearch\Plugin;
 use IkesFastSiteSearch\Searching\Infrastructure\PostsLeftOut;
+use IkesFastSiteSearch\Searching\WordPress\CorrectionNotice;
 use IkesFastSiteSearch\Shared\Infrastructure\Database;
 use IkesFastSiteSearch\Shared\Infrastructure\Lock;
+
+const A_CLASSIC_THEME = '<!DOCTYPE html><html><head><?php wp_head(); ?></head><body><main><h1>Results</h1><div><?php while ( have_posts() ) { the_post(); the_title( "<h2>", "</h2>" ); } ?></div></main><?php wp_footer(); ?></body></html>';
+const THE_RESULTS     = '<!-- wp:query {"query":{"inherit":true}} --><div class="wp-block-query"><!-- wp:post-template --><!-- wp:post-title /--><!-- /wp:post-template --></div><!-- /wp:query -->';
+const A_BLOCK_THEME   = '<!-- wp:group {"tagName":"main"} --><main class="wp-block-group"><!-- wp:query-title {"type":"search"} /-->' . THE_RESULTS . '</main><!-- /wp:group -->';
 
 /**
  * An empty site with an empty index that is ready.
@@ -27,7 +32,7 @@ function empty_site(): void {
 	wp_cache_flush();
 	wp_set_current_user( 0 );
 	_set_cron_array( array() );
-	array_map( delete_option( ... ), array( 'ikes_fast_site_search_tuning', 'ikes_fast_site_search_selection' ) );
+	array_map( delete_option( ... ), array( 'ikes_fast_site_search_tuning', 'ikes_fast_site_search_selection', 'ikes_fast_site_search_marks' ) );
 	new_request();
 	check_everything();
 
@@ -369,6 +374,73 @@ function page_of_results( array $address ): WP_Query {
 	} finally {
 		$GLOBALS['wp_the_query'] = $before;
 	}
+}
+
+function forget_notice_block(): void {
+	if ( WP_Block_Type_Registry::get_instance()->is_registered( CorrectionNotice::BLOCK ) ) {
+		unregister_block_type( CorrectionNotice::BLOCK );
+	}
+}
+
+/**
+ * The page that a visitor gets, from the first byte to the last.
+ *
+ * @param array<string, mixed> $query
+ * @param string               $template That of the theme: PHP, or HTML with blocks.
+ */
+function visited( array $query, string $template = A_CLASSIC_THEME ): string {
+	new_request();
+	forget_notice_block();
+
+	$is_of_blocks = ! str_contains( $template, '<?php' );
+	$file         = $is_of_blocks ? ABSPATH . WPINC . '/template-canvas.php' : get_temp_dir() . uniqid( 'theme-' ) . '.php';
+	$canonical    = has_action( 'template_redirect', 'redirect_canonical' );
+
+	// In place of the template that WordPress has found, if the site has a theme.
+	$choose = function () use ( $file, $is_of_blocks, $template ): string {
+		$GLOBALS['_wp_current_template_content'] = $is_of_blocks ? $template : null;
+
+		return $file;
+	};
+
+	$is_of_blocks || file_put_contents( $file, $template );
+	$canonical === false || remove_action( 'template_redirect', 'redirect_canonical', $canonical );
+
+	$_SERVER += array( 'REQUEST_METHOD' => 'GET', 'SERVER_NAME' => 'example.test' );
+	unset( $GLOBALS['wp_actions']['wp_head'] );
+	ob_start();
+	$level = ob_get_level();
+
+	try {
+		$GLOBALS['wp_the_query'] = $GLOBALS['wp_query'] = new WP_Query();
+		$GLOBALS['wp_the_query']->query( $query );
+
+		with_filter( 'wp_using_themes', '__return_true', fn () => with_filter( 'template_include', $choose, fn () => require ABSPATH . WPINC . '/template-loader.php' ) );
+
+		while ( ob_get_level() > $level ) {
+			ob_end_flush();
+		}
+
+		return (string) ob_get_contents();
+	} finally {
+		while ( ob_get_level() >= $level ) {
+			ob_end_clean();
+		}
+
+		unset( $_SERVER['REQUEST_METHOD'], $_SERVER['SERVER_NAME'] );
+		$is_of_blocks || unlink( $file );
+		$canonical === false || add_action( 'template_redirect', 'redirect_canonical', $canonical );
+	}
+}
+
+/**
+ * What a request of its own prints, for which nothing was loaded before.
+ */
+function another_request( string $code ): string {
+	$code = '$_SERVER["HTTP_HOST"] = "example.test"; $_SERVER["REQUEST_URI"] = "/"; define( "DISABLE_WP_CRON", true ); require getenv( "WP_TESTS_PATH" ) . "/wp-load.php"; ' . $code;
+	exec( escapeshellarg( PHP_BINARY ) . ' -d memory_limit=256M -d display_errors=1 -d error_reporting=8191 -r ' . escapeshellarg( $code ) . ' 2>&1', $output );
+
+	return implode( "\n", $output );
 }
 
 /**

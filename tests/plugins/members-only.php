@@ -221,6 +221,18 @@ $background = function () use ( $run ): void {
 	$run( 'cron event run --due-now' );
 };
 
+// Most themes show an excerpt of each result, and this site's theme shows the whole text. So "?excerpts=1" gives a page with them.
+$page = WPMU_PLUGIN_DIR . '/excerpts.php';
+is_dir( WPMU_PLUGIN_DIR ) || wp_mkdir_p( WPMU_PLUGIN_DIR );
+file_put_contents(
+	$page,
+	'<?php if ( ! did_action( "template_redirect" ) ) { add_filter( "template_include", fn ( $file ) => isset( $_GET["excerpts"] ) ? __FILE__ : $file ); return; } ?>'
+	. '<!DOCTYPE html><html><head><?php wp_head(); ?></head><body><?php while ( have_posts() ) { the_post(); the_title( "<h2>", "</h2>" ); echo "<p>", get_the_excerpt(), "</p>"; } wp_footer(); ?></body></html>'
+);
+
+// WordPress's own excerpt ends before the secret, and next to that stands a word of the title.
+$before_secret = str_repeat( 'Nobody needs to know more about it than what stands here. ', 8 );
+
 $category = (int) ( term_exists( 'Lounge', 'category' )['term_id'] ?? wp_insert_term( 'Lounge', 'category' )['term_id'] );
 $tried    = 0;
 
@@ -238,9 +250,9 @@ foreach ( $plugins as $plugin => $rules ) {
 		do {
 			$name = $word();
 		} while ( levenshtein( $name, $secret ) < 5 );
-		$create = function ( string $title, int $parent = 0, string $more = '' ) use ( $run, $rule, $secret ): int {
+		$create = function ( string $title, int $parent = 0, string $more = '' ) use ( $run, $rule, $secret, $before_secret ): int {
 			$type = in_array( $rule, array( 'type', 'parent' ), true ) ? 'page' : 'post';
-			$made = $run( "post create --porcelain --post_status=publish --post_type=$type --post_parent=$parent --post_title='$title' --post_content='The code of the door is $secret.' $more" );
+			$made = $run( "post create --porcelain --post_status=publish --post_type=$type --post_parent=$parent --post_title='$title' --post_content='{$before_secret}This handbook says that the code of the door is $secret.' $more" );
 
 			// PHP's own notices about WP-CLI may stand before the number.
 			return (int) preg_replace( '/^.*\D/s', '', trim( $made->stdout ) );
@@ -264,6 +276,7 @@ foreach ( $plugins as $plugin => $rules ) {
 		$typo     = fn ( string $of ): string => substr_replace( $of, 'x', 5, 1 );
 		// WP-Members only keeps the word from the page of the post itself. A theme can still print it in any list.
 		$line     = fn ( string $words ): string => preg_match( '~<p class="ikes-fast-site-search-notice.*?</p>~s', $results( $words ), $found ) ? $found[0] : '';
+		$excerpt  = fn (): string => $results( "handbook $name", array( 'excerpts' => 1 ) );
 		$phrase   = "\"door is $secret\"";
 		$feed     = array( 'feed' => 'rss2', 'withcomments' => 1 );
 
@@ -277,9 +290,15 @@ foreach ( $plugins as $plugin => $rules ) {
 
 		$check( 'open: after a typo, a line above the results names the word', str_contains( $line( $typo( $secret ) ), $secret ) );
 
+		$shown = $excerpt();
+		$check( 'open: an excerpt shows the passage, with its words marked', str_contains( $shown, '>handbook</mark> says that the code of the door is ' ) && str_contains( $shown, $secret ) );
+
 		$step( 'on' );
+		// The index has not read it again yet.
+		$check( 'protected just now: no excerpt shows the word', ! str_contains( $excerpt(), $secret ) );
 		$background();
 		$check( 'protected: the page keeps the word', ! $is_shown() );
+		$check( 'protected: no excerpt shows the word', ! str_contains( $excerpt(), $secret ) );
 		$check( 'protected: a search doesn\'t find the word', ! $is_found( $secret ) );
 		$check( 'protected: the index has the title, whoever asks', $by_admin( $name ) );
 		$check( 'protected: and not the word', ! $by_admin( $secret ) );
@@ -301,6 +320,8 @@ foreach ( $plugins as $plugin => $rules ) {
 		++$tried;
 	}
 }
+
+wp_delete_file( $page );
 
 $tried ? null : WP_CLI::error( 'None of the plugins is active here.' );
 $failed ? WP_CLI::error( "$failed failed" ) : WP_CLI::success( 'All right' );
