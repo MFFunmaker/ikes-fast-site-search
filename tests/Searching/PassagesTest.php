@@ -16,6 +16,7 @@ use IkesFastSiteSearch\Searching\Domain\PassageFinder;
 use IkesFastSiteSearch\Searching\Domain\SearchedWords;
 use IkesFastSiteSearch\Searching\Domain\Synonyms;
 use IkesFastSiteSearch\Searching\WordPress\MarkStyle;
+use IkesFastSiteSearch\Searching\WordPress\SiteMarks;
 use Tests\Fakes\SmallLibrary;
 use Tests\Fakes\SomePosts;
 
@@ -347,14 +348,10 @@ it( 'takes black or white for a word, whichever can be read on the color behind 
 	array( '#757575', '#ffffff' ),
 ) );
 
-it( 'takes what was measured in the theme, and the theme\'s color for everything that is no color', function () {
-	expect( ( new Marks( color: '#ffd54f', text: 'inherit' ) )->text )->toBeNull()
-		->and( ( new Marks( color: '#ffd54f', text: '#123456' ) )->text )->toBe( '#123456' )
-		->and( ( new Marks( color: '#ffd54f', text: 'red;}body{display:none' ) )->text )->toBe( '#000000' )
-		->and( ( new Marks( color: 'auto' ) )->color )->toBeNull()
-		->and( ( new Marks( color: 'red}body{display:none' ) )->color )->toBeNull()
-		->and( ( new Marks( share: 400 ) )->share )->toBe( 100 );
-} );
+it( 'takes the theme\'s color for everything that is no color', function ( string $color ) {
+	expect( ( new Marks( color: $color ) )->color )->toBeNull()
+		->and( ( new Marks( color: $color ) )->text )->toBeNull();
+} )->with( array( 'auto', 'red', '#fff', '#ffd54f80', '#ffd54f}body{display:none' ) );
 
 it( 'keeps a marked word easy to read, whatever color its text has, and whatever the theme has behind it', function () {
 	preg_match( '~fill-color:color\(from currentcolor xyz-d65 calc\(x\*(.+?)\) calc\(y.+?/1\);background:color\(from currentcolor xyz-d65 calc\(\.9505\*(.+?)\) max.+?/1\);~', MarkStyle::css( new Marks() ), $found );
@@ -385,6 +382,13 @@ it( 'keeps a marked word easy to read, whatever color its text has, and whatever
 	}
 } );
 
+it( 'gives the settings page the styles that the site has, for any color', function ( MarkLook $look, ?string $color ) {
+	$marks = new Marks( look: $look, color: $color );
+	$style = ( new SiteMarks() )->styles()[ $look->value ];
+
+	expect( $color === null ? $style['auto'] : strtr( $style['own'], array( '{color}' => $marks->color, '{text}' => $marks->text ) ) )->toBe( MarkStyle::css( $marks ) );
+} )->with( MarkLook::cases() )->with( array( null, '#ffd54f', '#000000', '#ffffff' ) );
+
 it( 'makes the style for each look', function ( Marks $marks, string $has, string $has_not ) {
 	$css = MarkStyle::css( $marks );
 
@@ -397,7 +401,6 @@ it( 'makes the style for each look', function ( Marks $marks, string $has, strin
 } )->with( array(
 	'the color of the theme'         => array( new Marks(), 'from currentcolor', 'color-mix' ),
 	'which Chromium misses there when it changes' => array( new Marks(), '-webkit-text-fill-color:color(from currentcolor', ';color:color(' ),
-	'the same, as strong as it was measured' => array( new Marks( share: 14 ), 'color-mix(in srgb,currentcolor 14%,transparent)', 'from currentcolor' ),
 	'a color of the owner'           => array( new Marks( color: '#ffd54f' ), 'color:#000000;background:#ffd54f', 'currentcolor' ),
 	'a line'                         => array( new Marks( look: MarkLook::LINE, color: '#ffd54f' ), 'text-decoration-color:#ffd54f', 'background:#ffd54f' ),
 	'a line in the theme\'s color'   => array( new Marks( look: MarkLook::LINE ), 'text-decoration-color:currentcolor', 'from currentcolor' ),

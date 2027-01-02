@@ -7,6 +7,7 @@
 use IkesFastSiteSearch\Searching\Domain\PassageFinder;
 use IkesFastSiteSearch\Searching\Domain\SearchedWords;
 use IkesFastSiteSearch\Searching\Infrastructure\OptionMarks;
+use IkesFastSiteSearch\Searching\WordPress\FramedResults;
 use IkesFastSiteSearch\Searching\WordPress\MarkedPage;
 use IkesFastSiteSearch\Searching\WordPress\MatchingPassages;
 use IkesFastSiteSearch\Shared\Infrastructure\DatabaseError;
@@ -473,11 +474,9 @@ it( 'looks as its option says, and as after installing when nobody can read that
 	expect( visited( array( 's' => 'oak' ), theme() ) )->toContain( $style );
 } )->with( array(
 	'a color'                 => array( array( 'on' => true, 'look' => 'color', 'color' => '#ffd54f' ), 'color:#000000;background:#ffd54f' ),
-	'the color and what was measured' => array( array( 'on' => true, 'look' => 'color', 'color' => '#ffd54f', 'text' => 'inherit' ), 'color:inherit;background:#ffd54f' ),
-	'the strength that was measured'  => array( array( 'on' => true, 'look' => 'color', 'color' => 'auto', 'share' => 12 ), 'currentcolor 12%' ),
 	'a line'                  => array( array( 'look' => 'line', 'color' => 'auto' ), 'text-decoration-thickness:2px' ),
 	'bold'                    => array( array( 'look' => 'bold' ), 'font-weight:700' ),
-	'no look that there is'   => array( array( 'look' => 'blink', 'color' => array( 'red' ), 'share' => 'much' ), 'from currentcolor' ),
+	'no look that there is'   => array( array( 'look' => 'blink', 'color' => array( 'red' ) ), 'from currentcolor' ),
 	'a text'                  => array( 'nonsense', 'from currentcolor' ),
 	'a style in the color'    => array( array( 'color' => '#ffd54f}body{display:none' ), 'from currentcolor' ),
 ) );
@@ -666,13 +665,14 @@ it( 'shows no passage when nobody can tell which posts are for members', functio
 
 it( 'loads nothing of it on any other page', function () {
 	a_post( 'Kitchen', 'The cabinets are made of oak.' );
-	$classes = ' apply_filters( "template_include", "index.php" ); foreach ( array( ' . implode( ', ', array_map( fn ( string $class ) => '"' . addslashes( $class ) . '"', array( MatchingPassages::class, MarkedPage::class, OptionMarks::class, SearchedWords::class, PassageFinder::class ) ) ) . ' ) as $class ) { echo (int) class_exists( $class, false ); }';
+	$classes = ' apply_filters( "template_include", "index.php" ); foreach ( array( ' . implode( ', ', array_map( fn ( string $class ) => '"' . addslashes( $class ) . '"', array( MatchingPassages::class, MarkedPage::class, OptionMarks::class, SearchedWords::class, PassageFinder::class, FramedResults::class ) ) ) . ' ) as $class ) { echo (int) class_exists( $class, false ); }';
 
-	expect( another_request( 'wp( "s=oak" );' . $classes ) )->toStartWith( '1111' )
-		->and( another_request( 'wp( "" );' . $classes ) )->toBe( '00000' )
-		->and( another_request( 'wp( "s=elephant" );' . $classes ) )->toMatch( '/^000[01]0$/' )
+	// The page that the settings show in a frame needs a class that no other one has.
+	expect( another_request( 'wp( "s=oak" ); remove_action( "template_redirect", "redirect_canonical" ); do_action( "template_redirect" );' . $classes ) )->toMatch( '/^1111[01]0$/' )
+		->and( another_request( 'wp( "" );' . $classes ) )->toBe( '000000' )
+		->and( another_request( 'wp( "s=elephant" );' . $classes ) )->toMatch( '/^000[01]00$/' )
 		// A list with a search on a page that is none.
-		->and( another_request( 'wp( "" ); new WP_Query( "s=oak" );' . $classes ) )->toMatch( '/^000[01]0$/' );
+		->and( another_request( 'wp( "" ); new WP_Query( "s=oak" );' . $classes ) )->toMatch( '/^000[01]00$/' );
 } );
 
 it( 'counts characters in the languages in which WordPress does', function () {

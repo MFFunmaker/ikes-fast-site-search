@@ -57,6 +57,22 @@ function settings( array $changed = array() ): array {
 }
 
 /**
+ * How words are marked, as the page sends it. That is always all of it.
+ *
+ * @param array<string, mixed> $changed
+ *
+ * @return array<string, mixed>
+ */
+function marks( array $changed = array() ): array {
+	return $changed + array(
+		'on'      => true,
+		'look'    => 'color',
+		'color'   => 'auto',
+		'passage' => 'automatic',
+	);
+}
+
+/**
  * @param array<string, mixed> $changed
  */
 function save_settings( array $changed ): void {
@@ -114,16 +130,18 @@ it( 'answers only who may change the settings of the site', function ( string $m
 	a_post( 'Oak cabinet' );
 	expect( ask( $method, $path, $data )->get_status() )->toBe( 200 );
 
-	$before = array( get_option( 'ikes_fast_site_search_index' ), get_option( 'ikes_fast_site_search_tuning' ) );
+	$options = fn () => array_map( get_option( ... ), array( 'ikes_fast_site_search_index', 'ikes_fast_site_search_tuning', 'ikes_fast_site_search_marks' ) );
+	$before  = $options();
 	wp_set_current_user( wp_insert_user( array( 'user_login' => 'thessaly', 'user_pass' => 'x', 'role' => 'editor' ) ) );
 	expect( ask( $method, $path, $data )->get_status() )->toBe( 403 );
 
 	wp_set_current_user( 0 );
 	expect( ask( $method, $path, $data )->get_status() )->toBe( 401 )
-		->and( array( get_option( 'ikes_fast_site_search_index' ), get_option( 'ikes_fast_site_search_tuning' ) ) )->toBe( $before );
+		->and( $options() )->toBe( $before );
 } )->with( array(
 	'preview'       => array( 'POST', 'preview', array( 'search' => 'oak' ) + settings() ),
 	'settings'      => array( 'POST', 'settings', settings( array( 'weights' => array( 'title' => 9 ) ) ) ),
+	'marked words'  => array( 'POST', 'settings', array( 'marks' => marks( array( 'on' => false ) ) ) ),
 	'index'         => array( 'GET', 'index', null ),
 	'work'          => array( 'POST', 'index/work', null ),
 	'rebuild'       => array( 'POST', 'index/rebuild', null ),
@@ -165,7 +183,7 @@ it( 'finds the synonyms of its owner in every direction', function () {
 
 it( 'keeps everything as it was when some of it makes no sense', function ( array $changed, string $code, ?array $words = null ) {
 	save_settings( array( 'weights' => array( 'title' => 7 ), 'synonyms' => array( array( 'sofa', 'couch' ) ) ) );
-	$options  = fn () => array( get_option( 'ikes_fast_site_search_tuning' ), get_option( 'ikes_fast_site_search_selection' ), get_option( 'ikes_fast_site_search_index' ) );
+	$options  = fn () => array( get_option( 'ikes_fast_site_search_tuning' ), get_option( 'ikes_fast_site_search_selection' ), get_option( 'ikes_fast_site_search_index' ), get_option( 'ikes_fast_site_search_marks' ) );
 	$before   = $options();
 	$response = ask( 'POST', 'settings', array( 'weights' => $changed['weights'] ?? array( 'title' => 2 ) ) + settings( $changed ) );
 
@@ -182,6 +200,11 @@ it( 'keeps everything as it was when some of it makes no sense', function ( arra
 	'synonyms without sets'      => array( array( 'synonyms' => array( 5 => array( array( 'sofa' ) ) ) ), 'rest_invalid_param' ),
 	'a rule that is none'        => array( array( 'rules' => array( 'term:1', "older:2:post' OR 1=1" ) ), 'ikes_fast_site_search_failed' ),
 	'rules that are no texts'    => array( array( 'rules' => array( array( 'term:1' ) ) ), 'rest_invalid_param' ),
+	'a look that there is not'   => array( array( 'marks' => marks( array( 'look' => 'blink' ) ) ), 'rest_invalid_param' ),
+	'a color with a style in it' => array( array( 'marks' => marks( array( 'color' => '#ffd54f}body{display:none' ) ) ), 'rest_invalid_param' ),
+	'passages in another way'    => array( array( 'marks' => marks( array( 'passage' => 'sometimes' ) ) ), 'rest_invalid_param' ),
+	'only some of the marks'     => array( array( 'marks' => array( 'on' => false ) ), 'rest_invalid_param' ),
+	'marks with something else'  => array( array( 'marks' => marks( array( 'share' => 12 ) ) ), 'rest_invalid_param' ),
 ) );
 
 it( 'changes only what it is sent, and tells what is saved now, also what somebody else has changed', function ( array $sent ) {
@@ -191,6 +214,7 @@ it( 'changes only what it is sent, and tells what is saved now, also what somebo
 		'left_out_types' => array( 'page' ),
 		'meta_keys'      => array( 'colour' ),
 		'rules'          => array( 'term:1' ),
+		'marks'          => marks( array( 'color' => '#a6e3a1' ) ),
 	);
 	save_settings( $before );
 	$response = ask( 'POST', 'settings', $sent );
@@ -207,19 +231,21 @@ it( 'changes only what it is sent, and tells what is saved now, also what somebo
 	$data = settings_page()['data'];
 	expect( array_column( $data['fields'], 'weight', 'name' ) )->toEqual( $saved['weights'] )
 		->and( $data['synonyms'] )->toBe( $saved['synonyms'] )
-		->and( array_column( $data['rules'], 'rule' ) )->toBe( $saved['rules'] );
+		->and( array_column( $data['rules'], 'rule' ) )->toBe( $saved['rules'] )
+		->and( $data['marks'] )->toBe( $saved['marks'] );
 } )->with( array(
 	'the weights'             => array( array( 'weights' => array( 'title' => 2 ) ) ),
 	'the synonyms'            => array( array( 'synonyms' => array() ) ),
 	'the kinds of content'    => array( array( 'left_out_types' => array() ) ),
 	'the custom fields'       => array( array( 'meta_keys' => array( 'level', 'material' ) ) ),
 	'the rules'               => array( array( 'rules' => array( 'older:2:post' ) ) ),
+	'the marks'               => array( array( 'marks' => array( 'on' => false, 'look' => 'line', 'color' => '#2a7dd4', 'passage' => 'never' ) ) ),
 	'a new field, as it is'   => array( array( 'meta_keys' => array( 'colour', 'level' ), 'weights' => array( 'meta:level' => 4 ) ) ),
 	'a field that is removed' => array( array( 'meta_keys' => array(), 'weights' => array() ) ),
 ) );
 
 it( 'does not say that something is saved when the database has refused it', function ( string $option, array $sent ) {
-	$before = array( 'weights' => array( 'title' => 7 ), 'meta_keys' => array( 'colour' ), 'left_out_types' => array( 'page' ) );
+	$before = array( 'weights' => array( 'title' => 7 ), 'meta_keys' => array( 'colour' ), 'left_out_types' => array( 'page' ), 'marks' => marks( array( 'look' => 'bold' ) ) );
 	save_settings( $before );
 	$stored = get_option( $option );
 
@@ -239,6 +265,7 @@ it( 'does not say that something is saved when the database has refused it', fun
 	'a weight'          => array( 'ikes_fast_site_search_tuning', array( 'weights' => array( 'title' => 2 ) ) ),
 	'synonyms'          => array( 'ikes_fast_site_search_tuning', array( 'synonyms' => array( array( 'sofa', ' couch ', 'sofa' ) ) ) ),
 	'rules'             => array( 'ikes_fast_site_search_tuning', array( 'rules' => array( 'older:2:post', 'term:1' ) ) ),
+	'marked words'      => array( 'ikes_fast_site_search_marks', array( 'marks' => marks( array( 'on' => false ) ) ) ),
 	'custom fields'     => array( 'ikes_fast_site_search_selection', array( 'meta_keys' => array( 'level', 'colour' ) ) ),
 	'a kind of content' => array( 'ikes_fast_site_search_selection', array( 'left_out_types' => array( 'a_type_that_is_gone' ) ) ),
 ) );
@@ -882,6 +909,9 @@ it( 'has tabs with addresses of their own, and the settings of all of them on th
 			$tabs[ $tags->get_attribute( 'data-tab' ) ] = array( $tags->get_attribute( 'href' ), $tags->get_attribute( 'aria-current' ) );
 		} elseif ( $tags->get_tag() === 'SECTION' ) {
 			$sections[ $tags->get_attribute( 'aria-labelledby' ) ] = array( $tags->get_attribute( 'data-on' ), $tags->get_attribute( 'hidden' ) );
+		} elseif ( $tags->get_tag() === 'ASIDE' ) {
+			// What is tried there is how results are ranked, and what is found at all.
+			$preview = $tags->get_attribute( 'hidden' );
 		}
 	}
 
@@ -891,18 +921,60 @@ it( 'has tabs with addresses of their own, and the settings of all of them on th
 	expect( $tabs )->toBe( array(
 		'ranking' => array( $address . 'ranking', $shown === 'ranking' ? 'page' : null ),
 		'content' => array( $address . 'content', $shown === 'content' ? 'page' : null ),
+		'site'    => array( $address . 'site', $shown === 'site' ? 'page' : null ),
 	) )->and( $sections )->toMatchArray( array(
 		'fss-fields'   => $is_on( 'ranking' ),
 		'fss-synonyms' => $is_on( 'ranking' ),
 		'fss-types'    => $is_on( 'content' ),
-	) );
+		'fss-marks'    => $is_on( 'site' ),
+	) )->and( $preview )->toBe( $shown === 'site' ? true : null );
 } )->with( array(
 	'the plain address'         => array( null, 'ranking' ),
 	'Ranking'                   => array( 'ranking', 'ranking' ),
 	'Content'                   => array( 'content', 'content' ),
+	'On your site'              => array( 'site', 'site' ),
 	'a tab that there is not'   => array( 'weather', 'ranking' ),
 	'something that is no name' => array( array( 'content' ), 'ranking' ),
 ) );
+
+it( 'keeps how words are marked where each page of results can read it without asking the database', function () {
+	$marks = marks( array( 'color' => '#a6e3a1', 'passage' => 'always' ) );
+	$shown = function () {
+		a_post( 'Kitchen', 'The cabinets are made of oak.' );
+
+		return visited( array( 's' => 'oak' ), '<head><?php wp_head(); ?></head><?php the_post(); the_excerpt();' );
+	};
+	expect( $shown() )->toContain( 'currentcolor' );
+
+	save_settings( array( 'marks' => $marks ) );
+	expect( get_option( 'ikes_fast_site_search_marks' ) )->toEqual( $marks )
+		->and( wp_load_alloptions( true ) )->toHaveKey( 'ikes_fast_site_search_marks' )
+		->and( $shown() )->toContain( 'background:#a6e3a1' );
+
+	// Some plugins that clean up a site turn that off. Then saving the same again helps.
+	wp_set_option_autoload( 'ikes_fast_site_search_marks', false );
+	expect( $shown() )->not->toContain( 'background:#a6e3a1' );
+	save_settings( array( 'marks' => $marks ) );
+	expect( $shown() )->toContain( 'background:#a6e3a1' );
+} );
+
+it( 'offers the colors of the theme, as far as a field for colors can have them', function () {
+	$palette = array( '#FFCF5C', 'var(--brand)', '#abc', '#ffcf5c', '#12345680', '#16291f' );
+	$colors  = array_map( fn ( string $color, int $i ) => array( 'slug' => "color-$i", 'name' => "Color $i", 'color' => $color ), $palette, array_keys( $palette ) );
+	wp_clean_theme_json_cache();
+
+	with_filter(
+		'wp_theme_json_data_theme',
+		fn ( WP_Theme_JSON_Data $data ) => $data->update_with( array( 'version' => 2, 'settings' => array( 'color' => array( 'palette' => $colors ) ) ) ),
+		function () {
+			$page = settings_page();
+
+			expect( $page['data']['theme_colors'] )->toBe( array( '#ffcf5c', '#16291f' ) )
+				->and( $page['html'] )->toContain( '<option value="#16291f">' );
+		}
+	);
+	wp_clean_theme_json_cache();
+} );
 
 it( 'tells when other plugins have a say', function () {
 	$others = fn () => array_intersect_key( settings_page()['data'], array( 'has_other_weights' => 1, 'has_other_contents' => 1 ) );

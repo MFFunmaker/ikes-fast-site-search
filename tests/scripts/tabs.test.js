@@ -106,3 +106,14 @@ test( 'what somebody has to see is brought to sight, on whatever tab it is', () 
 	assert.deepEqual( shown(), [ 'content' ] );
 	assert.deepEqual( visited, [ `${ address }&tab=content` ] );
 } );
+
+test( 'what belongs to two tabs is on both of them, and on no other', () => {
+	links.push( makeLink( 'site' ) );
+	sections = [ { dataset: { on: 'ranking content' }, hidden: false }, { dataset: { on: 'site' }, hidden: true } ];
+	globalThis.ikesFastSiteSearch.tabs();
+
+	for ( const [ i, expected ] of [ 'ranking content', 'ranking content', 'site' ].entries() ) {
+		click( links[ i ] );
+		assert.deepEqual( shown(), [ expected ] );
+	}
+} );
