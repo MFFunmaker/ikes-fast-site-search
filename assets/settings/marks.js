@@ -252,7 +252,7 @@
 			hasFound ||= hasMarks;
 
 			if ( hasMarks || ( hasFound && its === 'excerpts' ) ) {
-				settle( page, hasMarks ? '' : __( 'None of these excerpts has the word, so nothing is marked.', 'ikes-fast-site-search' ), its === 'texts' );
+				settle( page, hasMarks ? '' : __( 'None of these texts has the word, so nothing is marked.', 'ikes-fast-site-search' ), its === 'texts' );
 				page.inert = false;
 				page.contentWindow.addEventListener( 'focus', () => ( host.dataset.focused = '' ) );
 				page.contentWindow.addEventListener( 'blur', () => delete host.dataset.focused );
@@ -261,7 +261,7 @@
 			}
 
 			settle( null, {
-				excerpts: __( 'None of the excerpts on your own page has the word just now.', 'ikes-fast-site-search' ),
+				excerpts: __( 'None of the texts on your own page has the word just now.', 'ikes-fast-site-search' ),
 				texts: __( 'Nothing is marked in the whole texts on your own page.', 'ikes-fast-site-search' ),
 				'': __( 'Your theme shows no texts in the results, or gets them in a way of its own. So nothing is marked there.', 'ikes-fast-site-search' ),
 			}[ its ] ?? __( 'Your site has answered with something else than its page of results.', 'ikes-fast-site-search' ), its === 'texts' );

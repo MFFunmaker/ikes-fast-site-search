@@ -1171,6 +1171,12 @@ html:not([data-fss-keyboard]) :is(.fss-fields, .fss-synonyms) {
 	width: 160px;
 }
 
+/* On grey, the usual colour is too light to read for some here too. */
+.fss .fss-builder > p {
+	margin-top: 12px;
+	color: var(--fss-ink);
+}
+
 .fss-ends {
 	display: flex;
 	flex-wrap: wrap;
@@ -1242,6 +1248,19 @@ html:not([data-fss-keyboard]) :is(.fss-fields, .fss-synonyms) {
 [data-passages] legend {
 	margin-bottom: 4px;
 	font-weight: 600;
+}
+
+/* Each choice has a sentence about it, so its circle stands beside the first line and not in the middle. */
+[data-passages] .fss-check {
+	align-items: flex-start;
+	padding-block: 8px;
+}
+
+[data-passages] small {
+	display: block;
+	margin-top: 2px;
+	color: var(--fss-soft);
+	font-size: inherit;
 }
 
 .fss .fss-colors {

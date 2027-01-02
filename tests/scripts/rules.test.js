@@ -239,7 +239,7 @@ for ( const [ name, answer, count, expected ] of [
 		[ 'a: Oak, https://example.test/edit', ', ', 'span: Elm' ],
 	],
 	[ 'how many more there are is as of now, and not of when the page was loaded', { items: [ { title: 'Elm', url: '' } ], total: 7 }, '7', [ 'span: Elm', ' ', 'and %s more' ] ],
-	[ 'when none of them are left, it says how to have some', { items: [], total: 0 }, '0', [ 'Each one has a checkbox for it where you edit it.' ] ],
+	[ 'when none of them are left, it says how to have some', { items: [], total: 0 }, '0', [ 'To leave out just one, edit it and tick “Leave this out of the search”.' ] ],
 ] ) {
 	test( name, async () => {
 		globalThis.ikesFastSiteSearch.text.safeUrl = ( url ) => url;

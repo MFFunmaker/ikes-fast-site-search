@@ -377,7 +377,7 @@ test( 'a word that is in none of the excerpts gives way to the next one, three t
 	answer( 'excerpts', false );
 	assert.deepEqual( frames.map( ( { src } ) => src.searchParams.get( 's' ) ), [ 'oak', 'pine', 'elm' ] );
 	assert.equal( isExample(), true );
-	assert.equal( note(), 'None of the excerpts on your own page has the word just now.' );
+	assert.equal( note(), 'None of the texts on your own page has the word just now.' );
 } );
 
 test( 'when another choice of passages leaves no marks, the page shows just that', () => {
@@ -388,7 +388,7 @@ test( 'when another choice of passages leaves no marks, the page shows just that
 	answer( 'excerpts', false );
 	assert.equal( frames.length, 2 );
 	assert.equal( isExample(), false );
-	assert.equal( note(), 'None of these excerpts has the word, so nothing is marked.' );
+	assert.equal( note(), 'None of these texts has the word, so nothing is marked.' );
 } );
 
 for ( const [ name, options, act, expected, isWhole = false ] of [

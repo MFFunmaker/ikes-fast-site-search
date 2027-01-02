@@ -473,9 +473,9 @@ it( 'says in words what each rule leaves out, and how much', function () {
 		'older:1:page'   => array( 'Pages older than a year', 2 ),
 		'older:2:post'   => array( 'Posts older than 2 years', 1 ),
 		'older:2:recipe' => array( 'recipe older than 2 years', 0 ),
-		"below:$help"    => array( 'Help, and all pages below it', 2 ),
-		"below:$returns" => array( 'Help › Returns & more (help/returns-more), and all pages below it', 1 ),
-		'below:99999999' => array( 'A page that no longer exists, and all pages below it', 0 ),
+		"below:$help"    => array( 'Help and its subpages', 2 ),
+		"below:$returns" => array( 'Help › Returns & more (help/returns-more) and its subpages', 1 ),
+		'below:99999999' => array( 'A page that no longer exists, and its subpages', 0 ),
 	);
 
 	foreach ( $rules as $rule => [ $label, $posts ] ) {
@@ -596,7 +596,7 @@ it( 'adds the end of the address where the name and what is above it are the sam
 		->and( $named( 'terms', 'alps' ) )->toBe( $terms );
 
 	foreach ( $pages as $id => $name ) {
-		expect( $label( "below:$id" ) )->toBe( "$name, and all pages below it" );
+		expect( $label( "below:$id" ) )->toBe( "$name and its subpages" );
 	}
 
 	expect( $label( "term:$alps_2" ) )->toBe( 'Everything in Alps & more (summer)' )
@@ -644,10 +644,10 @@ it( 'tells pages apart whose names only look the same once the address is there,
 	[ $page, $thrown_away ] = without_long_selects( fn () => settings_page() );
 	$read                   = array_column( $page['data']['rules'], 'label', 'rule' );
 	expect( $thrown_away )->toBe( array() )
-		->and( $read[ "below:$long" ] )->toEndWith( 'Long name (long), and all pages below it' );
+		->and( $read[ "below:$long" ] )->toEndWith( 'Long name (long) and its subpages' );
 	unset( $read[ "below:$long" ] );
-	expect( $read )->toEqual( array_map( fn ( string $name ) => "$name, and all pages below it", array_combine( $rules, $pages ) ) )
-		->and( $page['html'] )->toContain( '100%bad (100%bad), and all' );
+	expect( $read )->toEqual( array_map( fn ( string $name ) => "$name and its subpages", array_combine( $rules, $pages ) ) )
+		->and( $page['html'] )->toContain( '100%bad (100%bad) and its subpages' );
 } );
 
 it( 'says of which kind a page is that is left out with those below it, where that is none of the usual ones', function () {
@@ -659,8 +659,8 @@ it( 'says of which kind a page is that is left out with those below it, where th
 		$guide = a_post( 'Contact', '', array( 'post_type' => 'guide' ) );
 		$label = fn ( int $id ) => ask( 'GET', "left-out?rule=below:$id" )->get_data()['label'];
 
-		expect( $label( $page ) )->toBe( 'Contact, and all pages below it' )
-			->and( $label( $guide ) )->toBe( 'Guides › Contact, and all pages below it' );
+		expect( $label( $page ) )->toBe( 'Contact and its subpages' )
+			->and( $label( $guide ) )->toBe( 'Guides › Contact and its subpages' );
 	} finally {
 		unregister_post_type( 'guide' );
 	}
@@ -683,7 +683,7 @@ it( 'names the posts that were left out one by one', function () {
 	a_post( 'Oak table' );
 	expect( settings_page() )
 		->data->single->toBe( 0 )
-		->html->toContain( 'Each one has a checkbox for it where you edit it.' )->not->toContain( 'data-show-single' );
+		->html->toContain( 'To leave out just one, edit it and tick “Leave this out of the search”.' )->not->toContain( 'data-show-single' );
 
 	$old = a_post( 'Oak <b>bench</b>', '', array( 'post_date' => '2001-01-01 00:00:00' ) );
 	$new = a_post( 'Oak chest', '', array( 'post_type' => 'page' ) );
@@ -1034,13 +1034,13 @@ it( 'warns when it can not tell which posts a membership plugin protects', funct
 	$told = fn () => settings_page()['data']['unknown_memberships'];
 	$html = fn () => settings_page()['html'];
 
-	expect( $told() )->toBe( array() )->and( $html() )->not->toContain( 'are protected with' )->not->toContain( 'For now all results show' );
+	expect( $told() )->toBe( array() )->and( $html() )->not->toContain( 'are protected with' )->not->toContain( 'For now, all results show' );
 
 	with_filter( 'pre_option_active_plugins', fn () => array( 'ikes-fast-site-search/ikes-fast-site-search.php', 'restrict-user-access/restrict-user-access.php', 'memberpress/memberpress.php', 'members/members.php', 'hello.php' ), function () use ( $told, $html ) {
 		expect( $told() )->toBe( array( 'MemberPress', 'Restrict User Access' ) )
-			->and( $html() )->toContain( 'which posts are protected with MemberPress and Restrict User Access. So' )->toContain( 'no result shows the passage' )
-			// And next to the choice of passages.
-			->toContain( 'For now all results show the excerpt of your theme, whatever you choose here. This plugin can’t tell which posts are protected with MemberPress and Restrict User Access.</p>' )
+			->and( $html() )->toContain( 'which posts are protected with MemberPress and Restrict User Access. So' )->toContain( 'Until then, all results show your theme’s usual text.' )
+			// And next to the choice of texts.
+			->toContain( 'For now, all results show your theme’s usual text, whatever you choose here. This plugin can’t tell which posts are protected with MemberPress and Restrict User Access.</p>' )
 			// Somebody tells it.
 			->and( with_filter( 'ikes_fast_site_search_members_only', fn ( array $ids ) => $ids, $told ) )->toBe( array() );
 	} );
@@ -1307,7 +1307,7 @@ it( 'still opens with a rule about one of very many pages with the same name whe
 
 	[ $page, $thrown_away ] = without_long_selects( fn () => settings_page() );
 
-	expect( $page['data']['rules'][0]['label'] )->toBe( 'City 7 › Contact (city-7/contact), and all pages below it' )
+	expect( $page['data']['rules'][0]['label'] )->toBe( 'City 7 › Contact (city-7/contact) and its subpages' )
 		->and( $thrown_away )->toBe( array() );
 } );
 

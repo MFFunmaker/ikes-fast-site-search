@@ -113,7 +113,7 @@
 
 				// Somebody may have changed some since the page was loaded.
 				find( '.fss-count', single ).textContent = number.format( total );
-				total || names.append( __( 'Each one has a checkbox for it where you edit it.', 'ikes-fast-site-search' ) );
+				total || names.append( __( 'To leave out just one, edit it and tick “Leave this out of the search”.', 'ikes-fast-site-search' ) );
 			} catch ( error ) {
 				names.textContent = error.message;
 			}

@@ -19,7 +19,7 @@ This plugin makes an index of your site, like the one at the back of a book, and
 - **More of your site is searched.** That includes categories, tags, excerpts, author names and SKUs, plus any custom fields you pick.
 - **It reads what your visitors read.** Text in synced patterns, in TablePress tables and in most shortcodes and blocks is found as well.
 - **You can add synonyms.** Somebody who types "sofa" finds "couch".
-- **You can leave things out.** That can be a category, everything older than two years, a page with all the pages below it, or a single post. Visitors don't find it any more. You still do, in the admin.
+- **You can leave things out.** That can be a category, everything older than two years, a page with its subpages, or a single post. Visitors don't find it any more. You still do, in the admin.
 - **You decide what counts.** Move a slider and see how the results on your own site change. Your visitors don't see any of it until you save.
 - **You choose how words are marked.** That's a color, a line or just bold text, or no marks at all. The settings show it on your own results page and tell you if it's hard to read.
 - **It minds its own business.** You don't need an account, it sends nothing anywhere, and the index is in your own database. It adds no scripts to your pages. The only style it adds is a few lines for the marked words, on a page of search results that has some.
@@ -67,7 +67,7 @@ Private posts, drafts and posts with a password are never in the index. Of a pos
 
 It does **not** know MemberPress, WooCommerce Memberships, Memberful, Restrict User Access, WP Fusion, Patreon WordPress or ContentProtector, and nobody has tried it with Restrict Content Pro. With those, anybody could find a members-only post by the words in its text. Either [say which posts are protected](docs/HOOKS.md) with a few lines of code, or don't use this plugin there. Until it knows, no result shows a part of a text with the words, just what your theme shows anyway.
 
-The same goes for posts that you protect with code of your own, but nobody can notice that such code is there. If you don't say which posts these are, choose "The excerpt your theme shows" in the settings. Then the results show what your theme shows anyway, mostly the first lines of a post, and a search still finds the post by the words in its text.
+The same goes for posts that you protect with code of your own, but nobody can notice that such code is there. If you don't say which posts these are, choose "Your theme's usual text" in the settings. Then the results show what your theme shows anyway, mostly the first lines of a post, and a search still finds the post by the words in its text.
 
 It also works when only a part of a page is for members: a shortcode, a block, or a box on a page made with Elementor, Beaver Builder or Page Builder by SiteOrigin. Nobody finds the page by the words in that part.
 

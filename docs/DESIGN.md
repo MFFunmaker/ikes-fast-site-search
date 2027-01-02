@@ -512,7 +512,7 @@ the list when the query wants that. The statement for the page names only the po
 
 ### What the owner leaves out
 
-An owner can leave out everything in a category or another term, what is older than some years, a page with all below it, and
+An owner can leave out everything in a category or another term, what is older than some years, a page with its subpages, and
 single posts. Visitors don't find these in any search. Whoever may edit posts still finds them in the admin.
 
 - **The index knows nothing of it.** Each search asks the site which posts these are (`PostsLeftOut`) and takes them out of what it
