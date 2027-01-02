@@ -13,11 +13,12 @@ Other plugins may rely on these and on nothing else. Each is documented where it
 | `ikes_fast_site_search_post_ids` | Which posts are indexed. Visitors don't find the others, not even by a phrase, which WordPress answers | when a post is read next |
 | `ikes_fast_site_search_batch_fields` | The fields of many posts at once, for a plugin that loads its own data | when a post is read next |
 | `ikes_fast_site_search_fields` | The fields of one post | when a post is read next |
-| `ikes_fast_site_search_members_only` | Which posts only members may read. Of these the index has only the title, the terms and the author | within an hour, or soon after the action below |
+| `ikes_fast_site_search_members_only` | Which posts only members may read. Of these the index has only the title, the terms and the author, and results show no passage of the text | within an hour, or soon after the action below. The passages at once |
 | `ikes_fast_site_search_weights` | What each field is worth | at once |
 | `ikes_fast_site_search_synonyms` | What else to look for when a word is typed (one-directional) | at once |
 | `ikes_fast_site_search_corrects` | Whether typos are corrected in a search | at once |
 | `ikes_fast_site_search_notice` | What stands above the results when a typo was corrected | at once |
+| `ikes_fast_site_search_shows_passage` | Whether a result shows the passage where the searched words stand, or the excerpt that the theme would show | at once |
 | `ikes_fast_site_search_answers` | Whether the index or WordPress answers a search. Say no, and WordPress also finds the posts that are not indexed | at once |
 | `ikes_fast_site_search_cache_query` | Whether the results of a search are kept in the object cache | at once |
 
@@ -123,3 +124,19 @@ Each word is there as it was typed, with the one that was looked for instead. Bo
 when nothing was corrected, and when WordPress or another plugin answered the search. Each word that was meant is in one of the posts
 that the query has given, so it gives away nothing else. If you take posts away or change their titles after the query has run, do that
 in `$query->posts` before you ask. When a query gives more than 100 posts at once, only the first 100 are looked at.
+
+## Passages and marked words
+
+On a page of results, `get_the_excerpt()` and the block "Excerpt" give the passage where the searched words stand. A theme need not do
+anything for that. An excerpt that somebody has written stays if it has one of the words.
+
+```php
+// Written excerpts always stay. The second argument is the WP_Post.
+add_filter( 'ikes_fast_site_search_shows_passage', fn ( $shows, $post ) => $shows && $post->post_excerpt === '', 10, 2 );
+```
+
+The words are marked in both. In the finished page a marked word is `<mark class="ikes-fast-site-search-mark">`, and its look comes from
+`<style id="ikes-fast-site-search-marks">` in the head. Until then two invisible characters stand around it, U+2063 and U+2064. So
+somebody who keeps an excerpt for other pages has to take them out, or had better not keep one that was made on a page of results.
+
+Of posts that only members may read there is no passage. The filter `ikes_fast_site_search_members_only`, above, says which these are.

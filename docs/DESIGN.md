@@ -64,7 +64,7 @@ An index of them takes about 38 seconds and 129 MB, where the posts themselves t
 |---|---|---|
 | `Language` | Turns text into terms, the same way for posts and for searches | Word, term, stem, tokenizer, analysis |
 | `Indexing` | Keeps an index equal to what the site's visitors may read | Document, field, corpus, blueprint, generation, stage, change, failure |
-| `Searching` | Ranks posts for what somebody typed | Phrase, clause, reading, closeness, engine, weight, requirement, eligibility, correction, ranking |
+| `Searching` | Ranks posts for what somebody typed | Phrase, clause, reading, closeness, engine, weight, requirement, eligibility, correction, ranking, passage, mark |
 | `Administration` | Lets an owner set the search and see what that does | Setting, status, preview, in the words of WordPress: categories, pages, products |
 | `Insights` (later) | Shows owners what visitors look for and don't find | Search record |
 
@@ -314,6 +314,7 @@ its terms and its author (`Field::is_open()`), and no result, count or correctio
   plugins answer differently on the page of a category or an author. Asking often takes several queries for a post. So where the
   plugin's data allows it, one query first finds the posts that can have a rule at all.
 - **If nobody can say who may read a post, its text stays out.** That can happen when a plugin has a fault.
+- **A page of results asks once more,** before it shows [passages of the texts](#the-passage-with-the-words-in-each-result).
 - **The text of a saved post comes with the background work.** Many membership plugins save their rule in a request of its own, after
   the post, and some say in the admin that nothing is protected. Until then the index has what everybody sees of the post, and
   WordPress, where it has to answer, looks at no more than that.
@@ -659,6 +660,86 @@ lists of other page builders, where the notice may be missing or stand in the gr
 `tests/WordPress/CorrectionNoticeTest.php` makes whole pages. They were also looked at in a browser, with four block themes and 18
 classic ones, and a search for products with 16 of these.
 
+### The passage with the words, in each result
+
+Most themes show the first lines of each result, whatever somebody has searched for. Here it is the passage where the words stand,
+and the words are marked. Owners don't have to do anything for it.
+
+**What may be shown.** A passage for every word that somebody types could give away a whole text, piece by piece. So these rules come
+before all others:
+
+- **It is cut from the text of which WordPress makes its own excerpt,** after `the_content` and all plugins that change something
+  there, and before WordPress cuts off all but the first words (the filter `wp_trim_words` has both). It is used only if it is exactly
+  what `the_content` has given last. If a theme makes an excerpt straight from the database, no plugin had a chance to protect it, and
+  only the words that it shows anyway are marked.
+- **The last word is that of the other plugins.** If one puts something else in place of the excerpt afterwards, that is what people
+  see, and a theme that cuts once more cuts that.
+- **No passage of a post that only members may read.** Some membership plugins protect only the page of the post and leave the text
+  as it is in lists. There WordPress shows the first words, and it goes on doing that. The plugins are asked when the page is made,
+  always for somebody who isn't logged in, 20 posts at a time. The index would not do: it hears of a new rule a moment later. That
+  was tried with all eleven, and with WP-Members and Paid Memberships Pro that moment would have shown the text.
+- **No passage at all next to a membership plugin that nobody can ask,** such as s2Member, until somebody answers
+  `ikes_fast_site_search_members_only`. The same when asking ends with an error.
+- **WordPress leaves out of an excerpt** what stands in shortcodes, synced patterns and blocks of other plugins, and behind "Read more". A
+  word that is only there shows the theme's excerpt. It could be got, but a plugin may protect just that part on the page of the post.
+
+**An excerpt that the owner has written** stays if one of the words is in it. Otherwise WordPress makes one as if there were none, if
+the text has a word at all, and the passage is cut from that. If there is none in what this visitor may read, the owner's stays.
+
+**Which words.** Those that the search has looked for (`Ranking::patterns()`): other forms, synonyms, the right spelling, and all that go
+on where the last one ends. Words that a post can do without, such as "the", are not among them. They are kept in the object cache
+together with the page. `SearchedWords` reads the text by the rules of `Tokenizer`, so "l'homme" has "homme" in French. Tests compare
+both with 1,500 texts made of odd words.
+
+**Which passage** (`PassageFinder`). As long as the theme wants it, and with as many different words as it can hold: the rarest first,
+then those nearest to each other. The first of them is in the first third, because many themes and the block "Excerpt" cut once more.
+It begins with a sentence if one begins there, or with "…" and a few words. In languages without spaces it can begin and end
+after each character, and counts characters where WordPress does. It never ends in the middle of a marked word.
+
+**How marks get through a theme.** Many themes take all tags out of an excerpt or show them as text. So until the page is finished, two
+characters that nobody sees stand around each word (U+2063 and U+2064, taken out of the text before). `MarkedPage` then makes `<mark>`
+of them. WordPress lets plugins change the finished page from 6.9 on (`wp_template_enhancement_output_buffer`), and before that it is
+a buffer of our own. What a theme has put into an attribute, a script, a title, a text field or an address only loses them, and so
+does half of one that is left when a theme cuts after so many bytes. A template that answers a script gets plain text.
+
+**The color comes from the theme's text** (`MarkStyle`), because nobody has looked at the page before. Behind the word is the color of
+the text itself, so thin that the word can still be read: 18 % for nearly black or nearly white text, and less the nearer that is to
+gray, down to nothing. Then a thin line stands under the word, as in browsers that don't know how to do this. In 10,470 pairs of colors
+that have a contrast of at least 4.5 : 1, none fell below that with a mark. A marked word is also bolder, so nobody has to see
+the color. A mark is a little wider than its word but moves nothing. Measured in a browser on 2027-01-02, as the contrast of the
+worst marked word, without the mark in brackets: Twenty Twenty-One 7.4 (10.0) and dark 9.3 (16.6), Twenty Twenty-Five 12.7 (18.9) and
+in its dark style "Midnight" 5.6 (6.7), a shop of our own 9.7 (14.0) and dark 8.2 (12.9). axe finds nothing wrong with a mark in any
+of them. With forced colors a mark has the colors that the visitor has chosen.
+
+The option `ikes_fast_site_search_marks` has `on`, `look` ("color", "line" or "bold") and `color` ("auto" or a color such as "#ffd54f"),
+and what was measured in the theme: `text`, the color of the word on that, and `share`, how strong the automatic color is. What is
+missing there is as it was after installing. Without marks the passage stays. The style is in the head of a page on which something
+is marked, and nowhere else.
+
+**Only the page's own list.** Feeds, the REST API, the head of the page, other lists of posts and results from WordPress or another
+plugin stay as they are. So do themes that show whole texts or none at all.
+
+**What it costs,** on a page of ten results with Twenty Twenty-One, measured on 2027-01-02 with both versions in turns:
+
+| The ten posts | Before | With the passages | Median of the differences |
+|---|---|---|---|
+| 150 words each | 29.9 ms | 30.8 ms | 1.6 ms |
+| 150 words each, found by their titles only | 29.2 ms | 31.0 ms | 1.9 ms |
+| With written excerpts that have the word | 25.8 ms | 26.8 ms | 1.5 ms |
+| 150 words each, with written excerpts that don't | 25.6 ms | 30.9 ms | 5.5 ms |
+| 5,000 words each | 60.9 ms | 71.2 ms | 9.9 ms |
+| 5,000 words each, with written excerpts that don't | 26.4 ms | 77.3 ms | 50.8 ms |
+
+In the last one WordPress makes ten excerpts that it didn't have to make before, and `the_content` takes 37 ms for these long texts. As
+many posts without written excerpts cost the same with WordPress alone. The search itself takes as long as before (2.2 ms).
+
+A page without a search and one that finds nothing load no file of this and ask the database nothing more, and neither does a page
+of results. With a membership plugin come its own answers for these posts: .3 to 6 ms for ten protected ones, with the seven
+that could be measured.
+
+A plugin that keeps the finished excerpt or the whole card of a post, and shows it on other pages again, would keep the passage of one
+search. `ikes_fast_site_search_shows_passage` ends that for a site.
+
 ## The settings page
 
 An owner can't know whether a title should count 5 or 6. They can see which of two results belongs at the top. So the page
@@ -739,10 +820,11 @@ shows the results of their own site next to the controls, and a control changes 
 - `tests/Language`, `tests/Indexing`, `tests/Searching`, `tests/Administration`: rules, without WordPress or a database.
 - `tests/WordPress`: a real site. These compare results with WordPress's own, break the connection in the middle of a
   transaction, let two processes compete, change posts while an index is being made, print shortcodes that do everything they
-  should not, and use the settings page's routes as each kind of user. CI runs them on MySQL 5.7 and 8.0 and MariaDB 10.11, on
+  should not, show pages of results in themes that do all kinds of things to an excerpt, and use the settings page's routes as each
+  kind of user. CI runs them on MySQL 5.7 and 8.0 and MariaDB 10.11, on
   WordPress 6.5 and the latest, and on a network.
 - `tests/plugins`: a script that tries the real membership plugins on a site that has them. For each kind of rule it looks at the
-  page and the search as a visitor, before, during and after.
+  page, the search and the excerpts of the results as a visitor, before, during and after.
 - `tests/scripts`: the ranking in the browser and what the scripts of the settings page and the editors decide, with Node.js and
   nothing else.
 
