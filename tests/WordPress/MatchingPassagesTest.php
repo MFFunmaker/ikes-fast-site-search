@@ -18,6 +18,9 @@ const EXCERPT_BLOCK = '<!-- wp:query {"query":{"inherit":true}} --><div class="w
 // Long enough that WordPress's own excerpt would end before the word.
 const FILLER = 'Boards come from a mill near us and dry for a year before anybody looks at them again. ';
 
+// The characters that stand around a word until the page is finished, as they are, in JSON, in an address and as HTML.
+const SIGNS = '/[\x{E01F0}-\x{E0FFF}]|\\\\udb4(?:0\\\\++ud(?:df|[ef])|[1-3])|%F3%A0|&#(?:x0*e0|9[12])[0-9a-f]{3,4};/ui';
+
 beforeEach( fn () => empty_site() );
 
 afterEach( function () {
@@ -43,7 +46,7 @@ function excerpts( string $search, ?string $template = null, array $more = array
 	$page = visited( array( 's' => $search ) + $more, $template ?? theme() );
 
 	// Nobody may ever get these, whatever a theme has done with them.
-	expect( $page )->not->toMatch( '/\x{2063}|\x{2064}|\\\\u206[34]|%E2%81%A[34]/ui' );
+	expect( $page )->not->toMatch( SIGNS );
 	preg_match_all( '~<h2[^>]*>(?:<a[^>]*>)?(.*?)(?:</a>)?</h2>.*?<p class="[^"]*excerpt[^"]*">(.*?)</p>~s', $page, $found );
 
 	// Some versions of WordPress print a space behind it.
@@ -115,14 +118,44 @@ it( 'keeps the link to the post when the passage is the end of it', function () 
 		->and( with_filter( 'excerpt_more', $link, fn () => excerpt( 'elm' ) ) )->toBe( 'A bed of [elm].' );
 } );
 
-it( 'keeps an excerpt that its owner has written, if it has the word', function () {
+it( 'shows a passage where its option says so', function ( mixed $option, string $written, string $none ) {
+	a_post( 'Kitchen', 'Hello. ' . str_repeat( FILLER, 9 ) . 'The cabinets are made of oak.', array( 'post_excerpt' => 'Everything for cooks.' ) );
+	a_post( 'Shelf', 'Hello. ' . str_repeat( FILLER, 9 ) . 'The shelf is made of oak.' );
+	a_post( 'Bedroom', 'Hello. ' . str_repeat( FILLER, 9 ) . 'The bed is made of oak.', array( 'post_excerpt' => ' ' ) );
+
+	// Without marks it says the same.
+	foreach ( array( true, false ) as $is_on ) {
+		update_option( OptionMarks::OPTION, is_array( $option ) ? $option + array( 'on' => $is_on ) : $option );
+
+		foreach ( array( theme(), EXCERPT_BLOCK ) as $template ) {
+			$shown = str_replace( array( '[oak]' ), 'oak', excerpts( 'oak', $template ) );
+
+			expect( $shown['Kitchen'] )->toContain( $written )
+				->and( $shown['Shelf'] )->toContain( $none )
+				->and( $shown['Bedroom'] )->toContain( $none );
+		}
+	}
+} )->with( array(
+	'as after installing' => array( false, 'Everything for cooks.', 'made of oak.' ),
+	'automatic'           => array( array( 'passage' => 'automatic' ), 'Everything for cooks.', 'made of oak.' ),
+	'always'              => array( array( 'passage' => 'always' ), 'The cabinets are made of oak.', 'made of oak.' ),
+	'never'               => array( array( 'passage' => 'never' ), 'Everything for cooks.', 'Hello. Boards' ),
+	'not there'           => array( array( 'look' => 'bold' ), 'Everything for cooks.', 'made of oak.' ),
+	'nothing that there is' => array( array( 'passage' => 'sometimes' ), 'Everything for cooks.', 'made of oak.' ),
+	'no text'             => array( array( 'passage' => array( 'always' ) ), 'Everything for cooks.', 'made of oak.' ),
+	'an option that is none' => array( 'always', 'Everything for cooks.', 'made of oak.' ),
+) );
+
+it( 'marks the words in an excerpt that its owner has written', function ( string $passage ) {
 	a_post( 'Kitchen', str_repeat( FILLER, 9 ) . 'The cabinets are made of oak.', array( 'post_excerpt' => 'All in <em>oak</em> &amp; brass, with <a href="/oak/">more oak</a>.' ) );
+	update_option( OptionMarks::OPTION, array( 'passage' => $passage ) );
 
 	expect( excerpt( 'oak' ) )->toBe( 'All in <em>[oak]</em> &amp; brass, with <a href="/oak/">more [oak]</a>.' )
 		->and( excerpt( 'kitchen oak' ) )->toBe( 'All in <em>[oak]</em> &amp; brass, with <a href="/oak/">more [oak]</a>.' );
-} );
+} )->with( array( 'automatic', 'always', 'never' ) );
 
-it( 'shows the passage in place of an excerpt without the word, and the excerpt when the text has none either', function () {
+it( 'always shows a passage when its owner wants that, but the excerpt when the text has none of the words either', function () {
+	update_option( OptionMarks::OPTION, array( 'passage' => 'always' ) );
 	$tag = wp_insert_term( 'Birch', 'category' )['term_id'];
 	a_post( 'Kitchen', str_repeat( FILLER, 9 ) . 'The cabinets are made of oak. ' . str_repeat( FILLER, 9 ), array( 'post_excerpt' => 'Everything for cooks.', 'post_category' => array( $tag ) ) );
 	$link = fn () => ' <a href="/kitchen/">Read on</a>';
@@ -133,6 +166,7 @@ it( 'shows the passage in place of an excerpt without the word, and the excerpt 
 } );
 
 it( 'leaves the theme\'s excerpt where the word is not in what WordPress takes it from', function ( Closure $content ) {
+	update_option( OptionMarks::OPTION, array( 'passage' => 'always' ) );
 	a_post( 'Kitchen', $content( FILLER ) );
 	background_work_if_any();
 	$shown = by_wordpress( fn () => excerpt( 'kitchen' ) );
@@ -149,6 +183,7 @@ it( 'leaves the theme\'s excerpt where the word is not in what WordPress takes i
 ) );
 
 it( 'runs the filters of other plugins for an excerpt as often as WordPress does', function () {
+	update_option( OptionMarks::OPTION, array( 'passage' => 'always' ) );
 	a_post( 'Kitchen', str_repeat( FILLER, 9 ) . 'The cabinets are made of oak.' );
 	a_post( 'Kitchen shelf', str_repeat( FILLER, 9 ) . 'The shelf is made of oak.', array( 'post_excerpt' => 'Everything for cooks.' ) );
 	$counted = function ( string $search ): array {
@@ -177,6 +212,7 @@ it( 'runs the filters of other plugins for an excerpt as often as WordPress does
 } );
 
 it( 'shows only what the other plugins let this visitor read', function () {
+	update_option( OptionMarks::OPTION, array( 'passage' => 'always' ) );
 	// As most membership plugins do that we don't know: everything is there, until the text is shown.
 	a_post( 'Handbook', FILLER . 'The door code is zanzibar.' );
 	a_post( 'Secret handbook', FILLER . 'The door code is zanzibar.', array( 'post_excerpt' => 'For our members.' ) );
@@ -213,7 +249,7 @@ it( 'never shows a passage from a text that a theme has taken from the database 
 	a_post( 'Handbook', 'Welcome, dear door keepers. ' . FILLER . 'The door code is zanzibar.' );
 	$own = fn ( string $excerpt, WP_Post $post ) => wp_trim_words( $post->post_content, 4 );
 
-	expect( with_filter( 'get_the_excerpt', $own, fn () => excerpt( 'zanzibar door' ), 9 ) )->toBe( 'Welcome, dear [door] keepers.…' )
+	expect( with_filter( 'get_the_excerpt', $own, fn () => excerpt( 'zanzibar door' ), 9 ) )->toBe( 'Welcome, dear [door] keepers.&hellip;' )
 		->and( excerpt( 'zanzibar', theme( 'wp_trim_words( get_post()->post_content, 4 )' ) ) )->toBe( 'Welcome, dear door keepers.&hellip;' );
 
 	// Also when they have seen it, and it then takes the other one.
@@ -228,6 +264,7 @@ it( 'never shows a passage from a text that a theme has taken from the database 
 } );
 
 it( 'shows no passage of a post that only members may read, and marks the words in what the theme shows', function () {
+	update_option( OptionMarks::OPTION, array( 'passage' => 'always' ) );
 	// s2Member keeps visitors away with a redirect, and the text stays as it is. WordPress shows its first words.
 	$id   = a_post( 'Handbook', 'Hints for door keepers. ' . str_repeat( FILLER, 9 ) . 'The door code is zanzibar.' );
 	$own  = a_post( 'Handbook two', str_repeat( FILLER, 9 ) . 'The door code is zanzibar.', array( 'post_excerpt' => 'About a door.' ) );
@@ -313,18 +350,20 @@ it( 'says nothing about a post with a password', function () {
 	expect( with_filter( 'the_posts', $add, fn () => implode( excerpts( 'zanzibar' ) ) ) )->not->toContain( 'door' );
 } );
 
-it( 'lets a site keep the excerpts that it has', function () {
-	a_post( 'Kitchen', FILLER . 'The cabinets are made of oak.', array( 'post_excerpt' => 'Everything for cooks.' ) );
-	$given = array();
-	$keep  = function ( bool $shows, WP_Post $post ) use ( &$given ): bool {
-		$given[] = array( $shows, $post->post_title );
+it( 'lets a site choose for each post', function () {
+	a_post( 'Kitchen', 'Hello. ' . str_repeat( FILLER, 9 ) . 'The cabinets are made of oak.', array( 'post_excerpt' => 'Everything for cooks.' ) );
+	a_post( 'Shelf', 'Hello. ' . str_repeat( FILLER, 9 ) . 'The shelf is made of oak.' );
+	$given  = array();
+	$choose = function ( bool $shows, WP_Post $post ) use ( &$given ): bool {
+		$given[ $post->post_title ] = $shows;
 
-		return false;
+		return ! $shows;
 	};
+	$shown  = with_filter( 'ikes_fast_site_search_shows_passage', $choose, fn () => excerpts( 'oak' ) );
 
-	expect( with_filter( 'ikes_fast_site_search_shows_passage', $keep, fn () => excerpt( 'oak' ) ) )->toBe( 'Everything for cooks.' )
-		->and( $given )->toBe( array( array( true, 'Kitchen' ) ) )
-		->and( with_filter( 'ikes_fast_site_search_shows_passage', $keep, fn () => excerpt( 'cooks' ) ) )->toBe( 'Everything for [cooks].' );
+	expect( $shown['Kitchen'] )->toContain( 'The cabinets are made of [oak].' )
+		->and( $shown['Shelf'] )->toStartWith( 'Hello. Boards' )
+		->and( $given )->toEqual( array( 'Kitchen' => false, 'Shelf' => true ) );
 } );
 
 it( 'shows text as text', function () {
@@ -368,7 +407,7 @@ it( 'has marks only where a tag may stand', function () {
 			->and( $page )->toContain( '<p class="excerpt">The cabinets are made of <mark class="ikes-fast-site-search-mark">oak</mark>.</p>' )
 			->and( substr_count( $page, 'The cabinets are made of oak.' ) )->toBe( 9 )
 			->and( $page )->toContain( 'The%20cabinets%20are%20made%20of%20oak.' )
-			->and( $page )->not->toMatch( '/\x{2063}|\x{2064}|\\\\u206[34]|%E2%81%A[34]/ui' );
+			->and( $page )->not->toMatch( SIGNS );
 	}
 } );
 
@@ -377,8 +416,8 @@ it( 'survives a theme that cuts after so many bytes, wherever that is', function
 	a_post( 'Kjøkken', 'Skap av eik, kjøkkenø og eik.' );
 	$shown = array();
 
-	// Each of the two characters has three bytes.
-	foreach ( range( 1, 24 ) as $length ) {
+	// Each of the two characters has four bytes.
+	foreach ( range( 1, 26 ) as $length ) {
 		foreach ( array( "substr( get_the_excerpt(), 0, $length )", "esc_html( substr( get_the_excerpt(), 0, $length ) )", "esc_attr( substr( get_the_excerpt(), 0, $length ) )", "mb_substr( get_the_excerpt(), 0, $length )" ) as $code ) {
 			$shown[ $code ] = str_replace( array( '[', ']' ), '', excerpt( 'oak', theme( $code ) ) );
 			expect( $shown[ $code ] )->not->toBe( '', $code )
@@ -387,7 +426,7 @@ it( 'survives a theme that cuts after so many bytes, wherever that is', function
 	}
 
 	// What was broken before is as broken as it was.
-	expect( excerpt( 'eik', theme( 'esc_html( substr( get_the_excerpt(), 0, 22 ) )' ) ) )->toBeIn( array( '', 'Skap av [eik], kj' ) );
+	expect( excerpt( 'eik', theme( 'esc_html( substr( get_the_excerpt(), 0, 24 ) )' ) ) )->toBeIn( array( '', 'Skap av [eik], kj' ) );
 } );
 
 it( 'puts its one style into the head, and only when something is marked', function ( string $template ) {
@@ -478,14 +517,14 @@ it( 'stays out of feeds, the REST API and the head of the page', function () {
 	// WordPress loads the file of each kind only once, and another test needs that of RSS.
 	$feed = '';
 	warnings_of( function () use ( &$feed ) { $feed = visited( array( 's' => 'oak', 'feed' => 'atom' ) ); }, E_WARNING );
-	expect( $feed )->toContain( 'Hello. Boards' )->not->toContain( 'mark' )->not->toMatch( '/\x{2063}|\x{2064}/u' );
+	expect( $feed )->toContain( 'Hello. Boards' )->not->toContain( 'mark' )->not->toMatch( SIGNS );
 
 	$request = new WP_REST_Request( 'GET', '/wp/v2/posts' );
 	$request->set_query_params( array( 'search' => 'oak' ) );
 	new_request();
 	$answer = rest_do_request( $request )->get_data();
 	expect( $answer )->toHaveCount( 1 )
-		->and( $answer[0]['excerpt']['rendered'] )->toStartWith( '<p>Hello. Boards' )->not->toMatch( '/\x{2063}|\x{2064}/u' );
+		->and( $answer[0]['excerpt']['rendered'] )->toStartWith( '<p>Hello. Boards' )->not->toMatch( SIGNS );
 
 	// As plugins for search engines do.
 	$describe = function () {
@@ -662,15 +701,15 @@ it( 'counts characters in the languages in which WordPress does', function () {
 } );
 
 it( 'takes its own characters out of a text that has them', function () {
-	a_post( 'Formulas', "We write a\u{2063}b and oak\u{2064} here." );
+	a_post( 'Formulas', "We write a\u{E0200}b and oak\u{E0FFF} here." );
+	a_post( 'More formulas', 'Nothing.', array( 'post_excerpt' => "We write a\u{E0200}b and oak\u{E0FFF} here." ) );
 
-	expect( excerpt( 'oak' ) )->toBe( 'We write ab and [oak] here.' );
+	expect( excerpts( 'oak' ) )->toEqual( array( 'Formulas' => 'We write ab and [oak] here.', 'More formulas' => 'We write ab and [oak] here.' ) );
 } );
 
 it( 'leaves everything else on the page as it is', function () {
 	a_post( 'Kitchen', 'The cabinets are made of oak.' );
-	$odd  = "<p title='a > b' data-x=\"<mark>\">5 < 6 \xE2\x81\x84 ⁣</p><!-- a -- b --><script>if (a<b && c>d) { x = '<!--'; }</script><p>Ende ß £ 日本</p><br/><P>x</P>";
-	$odd  = str_replace( "\u{2063}", '', $odd );
+	$odd  = "<p title='a > b' data-x=\"<mark>\">5 < 6 \xE2\x81\x84 \u{2063}\u{E0100}</p><!-- a -- b --><script>if (a<b && c>d) { x = '<!--'; }</script><p>Ende ß £ 日本</p><br/><P>x</P>";
 	$page = visited( array( 's' => 'oak' ), str_replace( '</main>', "$odd</main>", theme() ) );
 
 	expect( $page )->toContain( "$odd</main>" )->toContain( 'of <mark' );

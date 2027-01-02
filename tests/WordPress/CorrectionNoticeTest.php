@@ -316,8 +316,10 @@ it( 'stands before a list and not in it', function () {
 	$page     = visited( array( 's' => 'cabnet' ), $template );
 
 	expect( notices( $page ) )->toHaveCount( 1 )
-		->and( $page )->toMatch( '~</p>\s*<ul class="results">\s*<li>~' );
-} )->skip( fn () => version_compare( $GLOBALS['wp_version'], '6.9', '<' ), 'Before WordPress 6.9 nobody may change the finished page.' );
+		->and( $page )->toMatch( '~</p>\s*<ul class="results">\s*<li>~' )
+		// Elementor turns off what WordPress 6.9 and newer have for changing the finished page.
+		->and( with_filter( 'wp_should_output_buffer_template_for_enhancement', '__return_false', fn () => visited( array( 's' => 'cabnet' ), $template ), 1 ) )->toBe( $page );
+} );
 
 it( 'stands above the products of a shop', function () {
 	// WooCommerce's own template prints this action and then the list, with the loop inside. Lists in a text do the same action.
