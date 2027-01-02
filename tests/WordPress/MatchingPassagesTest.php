@@ -567,6 +567,8 @@ it( 'takes no statement of its own', function () {
 	a_post( 'Kitchen', str_repeat( FILLER, 9 ) . 'The cabinets are made of oak.' );
 	$statements = function ( string $template ): int {
 		wp_cache_flush();
+		// On a network, WordPress reads these at the beginning of each request.
+		is_multisite() && get_site_option( 'active_sitewide_plugins' );
 		$before = $GLOBALS['wpdb']->num_queries;
 		excerpt( 'oak', $template );
 
