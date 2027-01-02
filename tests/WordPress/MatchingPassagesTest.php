@@ -294,9 +294,9 @@ it( 'shows no passage at all next to a membership plugin that nobody can ask', f
 		}
 	);
 } )->with( array(
-	's2Member'       => array( array( 's2member/s2member.php' ), false ),
-	'MemberPress'    => array( array( 'memberpress/memberpress.php' ), false ),
-	'another plugin' => array( array( 'hello-dolly/hello.php' ), true ),
+	'Restrict User Access' => array( array( 'restrict-user-access/restrict-user-access.php' ), false ),
+	'MemberPress'          => array( array( 'memberpress/memberpress.php' ), false ),
+	'another plugin'       => array( array( 'hello-dolly/hello.php' ), true ),
 ) );
 
 it( 'says nothing about a post with a password', function () {
