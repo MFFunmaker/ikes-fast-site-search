@@ -35,7 +35,8 @@ and TablePress are skipped without these plugins. `wp plugin install wp-graphql 
 them.
 
 `wp eval-file tests/plugins/members-only.php` protects posts with the membership plugins that a throwaway site has, and looks at
-the page and the search as a visitor. The site has to be open at its own address.
+the page and the search as a visitor. `tests/plugins/page-builders.php` does the same with pages of Elementor, Beaver Builder and
+Page Builder by SiteOrigin that have a part for some people only. The site has to be open at its own address.
 
 ### Benchmark
 

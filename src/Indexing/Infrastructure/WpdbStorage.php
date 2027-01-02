@@ -71,8 +71,10 @@ final readonly class WpdbStorage implements Storage {
 		$names    = new PrintedNames();
 		$printing = self::printing( $this->db, $this->wpdb );
 		$printer  = $this->after_death ? new PostPrinter( $names, $corpus->types, $printing, $this->after_death ) : null;
+		$text     = new ShownText( $names, $printer, $names->can_hide_blocks( $corpus->influences ) );
+		$builders = new PageBuilders( $this->db, $this->wpdb, $names->hiders_of_parts( $corpus->influences ) );
 
-		return new WpdbDocuments( $this->db, $this->wpdb, $corpus, new ShownText( $names, $printer, $names->can_hide_blocks( $corpus->influences ) ), $printing, new MembersOnly( $this->db, $this->wpdb ) );
+		return new WpdbDocuments( $this->db, $this->wpdb, $corpus, $text, $printing, new MembersOnly( $this->db, $this->wpdb ), $builders );
 	}
 
 	public function index( Generation $generation ): Index {

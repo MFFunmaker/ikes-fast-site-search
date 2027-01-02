@@ -64,9 +64,10 @@ final class SearchingModule {
 	}
 
 	private function passages( WP_Query $query, SearchedWords $words ): MatchingPassages {
-		$marks = OptionMarks::current();
+		$marks      = OptionMarks::current();
+		$no_passage = fn ( array $post_ids ): array => array( ...$this->indexing->members_only_among( $post_ids ), ...$this->indexing->with_hidden_parts_among( $post_ids ) );
 
-		return new MatchingPassages( $query, $words, $marks->is_on ? new MarkedPage( $marks ) : null, $marks->passage, $this->indexing->members_only_among( ... ), $this->indexing->may_hide_parts_of( ... ) );
+		return new MatchingPassages( $query, $words, $marks->is_on ? new MarkedPage( $marks ) : null, $marks->passage, $no_passage, $this->indexing->may_hide_parts_of( ... ) );
 	}
 
 	/**

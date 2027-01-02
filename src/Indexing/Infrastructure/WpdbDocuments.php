@@ -62,6 +62,7 @@ final class WpdbDocuments implements Documents {
 		private readonly ShownText $text,
 		private readonly RiskyWork $printing,
 		private readonly MembersOnly $members_only,
+		private readonly PageBuilders $builders,
 	) {
 		$this->searchable = new SearchablePosts( $corpus );
 	}
@@ -358,7 +359,7 @@ final class WpdbDocuments implements Documents {
 			$texts[ $id ] = $is_restricted ? array_filter( $text, fn ( int|string $field ) => Field::is_open( (string) $field ), ARRAY_FILTER_USE_KEY ) : $text;
 		}
 
-		foreach ( $this->text->of( $texts ) as $id => [ $text, $is_complete ] ) {
+		foreach ( $this->text->of( $texts, $this->builders->hiding_among( $open_wanted ) ) as $id => [ $text, $is_complete ] ) {
 			$post = $posts[ $id ];
 
 			yield new Document( $id, (string) $post['post_type'], (string) $post['post_status'], (string) $post['post_modified'], $text, isset( $members_only[ $id ] ), $is_complete && ! $this->only_open, is_kept_out: isset( $left_out[ $id ] ) );

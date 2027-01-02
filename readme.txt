@@ -179,15 +179,15 @@ Visitors don't find these in any search that WordPress or this plugin answers. W
 
 = Can a search give away what only members may read? =
 
-Not with these plugins: Members, Ultimate Member, Paid Memberships Pro, Simple Membership, WP-Members, Restrict Content (now Kadence Memberships), Groups, Paid Member Subscriptions, ProfilePress, Content Control and User Access Manager. The results show no passage of such a post, only what your theme shows anyway. The same goes for a post of which only a part is for members, if that part is a group of blocks, columns or a list. When you protect a post or open it again, the index follows soon, also when you do that for a whole category. It has to read these posts again first, in the background. For thousands of posts that takes minutes, and until then a search still finds the words of their texts.
+Not with these plugins: Members, Ultimate Member, Paid Memberships Pro, Simple Membership, WP-Members, Restrict Content (now Kadence Memberships), Groups, Paid Member Subscriptions, ProfilePress, Content Control, User Access Manager, Profile Builder, LifterLMS, s2Member, Advanced Access Manager from version 7 on, and the posts that Jetpack and Kit keep for subscribers. The results show no passage of such a post, only what your theme shows anyway. The same goes for a post of which only a part is for members, if that part is a group of blocks, columns or a list, or a part of a page made with Elementor. When you protect a post or open it again, the index follows soon, also when you do that for a whole category. It has to read these posts again first, in the background. For thousands of posts that takes minutes, and until then a search still finds the words of their texts.
 
 WordPress itself answers some searches, such as those with "quotes", and all of them until the first index is ready. With one of these plugins it then only looks at the titles of the posts for members. Of a kind of content that is not in the index nobody has asked which posts are for members, so there it only looks at titles too. Before the first index is ready, that is so for every post.
 
 When your theme or another plugin searches on its own, past this one, it still looks into the whole text, as it does without this plugin. A live search that shows results while somebody types may do that.
 
-If a shortcode or a block keeps only a part of a post for members, the index doesn't have that part. But where WordPress itself answers, it finds the words of that part too.
+If a shortcode or a block keeps only a part of a post for members, the index doesn't have that part. The same goes for a part of a page made with Elementor, Beaver Builder or Page Builder by SiteOrigin that only some people see. But where WordPress itself answers, it finds the words of that part too. Elementor also keeps the text of all parts for excerpts, so the excerpt that your theme shows can have such a part in it, with or without this plugin.
 
-MemberPress, WooCommerce Memberships, s2Member and Memberful are not supported, and Restrict Content Pro has not been tried. With these, or with rules of your own, say which posts are for members. This is for all posts in a category:
+MemberPress, WooCommerce Memberships, Memberful, Restrict User Access, WP Fusion, Patreon WordPress and ContentProtector are not supported, and Restrict Content Pro has not been tried. With these, or with rules of your own, say which posts are for members. This is for all posts in a category:
 
 `add_filter( 'ikes_fast_site_search_members_only', fn ( $members_only, $post_ids ) => array(
 	...$members_only,

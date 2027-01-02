@@ -62,9 +62,11 @@ Both are good plugins, and there's no speed test against them here. Try this one
 
 Private posts, drafts and posts with a password are never in the index. Of a post that only members may read, the index has the title, the categories and tags, and the author. It doesn't have the text, so nobody can use the search to find out what's in it. The results don't show a part of the text with the words either, just what your theme shows anyway.
 
-**That only works if this plugin knows your membership plugin.** It knows Members, Ultimate Member, Paid Memberships Pro, Simple Membership, WP-Members, Restrict Content (now Kadence Memberships), Groups, Paid Member Subscriptions, ProfilePress, Content Control and User Access Manager.
+**That only works if this plugin knows your membership plugin.** It knows Members, Ultimate Member, Paid Memberships Pro, Simple Membership, WP-Members, Restrict Content (now Kadence Memberships), Groups, Paid Member Subscriptions, ProfilePress, Content Control, User Access Manager, Profile Builder, LifterLMS, s2Member, Advanced Access Manager from version 7 on, and the posts that Jetpack and Kit keep for subscribers.
 
-It does **not** know MemberPress, WooCommerce Memberships, s2Member or Memberful, and nobody has tried it with Restrict Content Pro. With those, anybody could find a members-only post by the words in its text. Either [say which posts are protected](docs/HOOKS.md) with a few lines of code, or don't use this plugin there.
+It does **not** know MemberPress, WooCommerce Memberships, Memberful, Restrict User Access, WP Fusion, Patreon WordPress or ContentProtector, and nobody has tried it with Restrict Content Pro. With those, anybody could find a members-only post by the words in its text. Either [say which posts are protected](docs/HOOKS.md) with a few lines of code, or don't use this plugin there.
+
+It also works when only a part of a page is for members: a shortcode, a block, or a box on a page made with Elementor, Beaver Builder or Page Builder by SiteOrigin. Nobody finds the page by the words in that part.
 
 There are also a few cases where WordPress itself goes on searching the full text. You'll find them under "Can a search give away what only members may read?" in [readme.txt](readme.txt).
 

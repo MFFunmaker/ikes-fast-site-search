@@ -964,9 +964,9 @@ it( 'warns when it can not tell which posts a membership plugin protects', funct
 
 	expect( $told() )->toBe( array() )->and( $html() )->not->toContain( 'are protected with' );
 
-	with_filter( 'pre_option_active_plugins', fn () => array( 'ikes-fast-site-search/ikes-fast-site-search.php', 's2member/s2member.php', 'memberpress/memberpress.php', 'members/members.php', 'hello.php' ), function () use ( $told, $html ) {
-		expect( $told() )->toBe( array( 'MemberPress', 's2Member' ) )
-			->and( $html() )->toContain( 'which posts are protected with MemberPress and s2Member.' )
+	with_filter( 'pre_option_active_plugins', fn () => array( 'ikes-fast-site-search/ikes-fast-site-search.php', 'restrict-user-access/restrict-user-access.php', 'memberpress/memberpress.php', 'members/members.php', 'hello.php' ), function () use ( $told, $html ) {
+		expect( $told() )->toBe( array( 'MemberPress', 'Restrict User Access' ) )
+			->and( $html() )->toContain( 'which posts are protected with MemberPress and Restrict User Access.' )
 			// Somebody tells it.
 			->and( with_filter( 'ikes_fast_site_search_members_only', fn ( array $ids ) => $ids, $told ) )->toBe( array() );
 	} );

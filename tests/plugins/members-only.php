@@ -96,9 +96,20 @@ $uam_rule = function ( bool $on, string $type, int $id ): void {
 	$on ? $group->addObject( $type, $id ) : $group->removeObject( $type, $id );
 };
 
+$s2_rule = function ( bool $on, string $kind, string $value ): void {
+	// Without a page where people sign up it protects nothing.
+	$options = array( 'membership_options_page' => (string) get_page_by_path( 'sample-page' )->ID, "level1_$kind" => $on ? $value : '' );
+	update_option( 'ws_plugin__s2member_options', array_merge( (array) get_option( 'ws_plugin__s2member_options' ), $options ) );
+};
+
+$aam_rule = function ( bool $on, int $post, Closure $set ): void {
+	$rules = AAM::api()->posts( 'visitor' );
+	$on ? $set( $rules ) : $rules->reset( $post );
+};
+
 /*
  * For each plugin: is it here, and its rules. The rule "post" is for one post, "category" for the posts of a category, "type"
- * for all pages, and "parent" for a page whose parent page is protected.
+ * for all pages, "parent" for a page whose parent page is protected, and "course" for a course. Any other is for one post too.
  */
 $plugins = array(
 	'Members'                  => array(
@@ -180,6 +191,43 @@ $plugins = array(
 		'category' => fn ( bool $on, int $post, int $category ) => $uam_rule( $on, 'category', $category ),
 		'parent'   => fn ( bool $on, int $post ) => $uam_rule( $on, 'page', $post ),
 	),
+	'Advanced Access Manager'  => array(
+		'here'     => fn (): bool => class_exists( 'AAM', false ),
+		'post'     => fn ( bool $on, int $post ) => $aam_rule( $on, $post, fn ( $rules ) => $rules->deny( $post, 'read' ) ),
+		'redirect' => fn ( bool $on, int $post ) => $aam_rule( $on, $post, fn ( $rules ) => $rules->set_redirect( $post, array( 'type' => 'url_redirect', 'redirect_url' => home_url( '/?sign-up' ) ) ) ),
+		'teaser'   => fn ( bool $on, int $post ) => $aam_rule( $on, $post, fn ( $rules ) => $rules->set_teaser_message( $post, 'Only for members.' ) ),
+		'password' => fn ( bool $on, int $post ) => $aam_rule( $on, $post, fn ( $rules ) => $rules->set_password( $post, 'open' ) ),
+	),
+	'Profile Builder'          => array(
+		'here'     => fn (): bool => function_exists( 'wppb_content_restriction_is_post_restricted' ),
+		'post'     => fn ( bool $on, int $post ) => $on ? update_post_meta( $post, 'wppb-content-restrict-user-status', 'loggedin' ) : delete_post_meta( $post, 'wppb-content-restrict-user-status' ),
+		'category' => fn ( bool $on, int $post, int $category ) => $on ? update_term_meta( $category, 'wppb-content-restrict-user-status', 'loggedin' ) : delete_term_meta( $category, 'wppb-content-restrict-user-status' ),
+	),
+	'LifterLMS'                => array(
+		'here'   => fn (): bool => function_exists( 'llms_is_post_restricted_by_membership' ),
+		'post'   => function ( bool $on, int $post ): void {
+			$level = get_posts( array( 'post_type' => 'llms_membership', 'fields' => 'ids' ) )[0] ?? wp_insert_post( array( 'post_type' => 'llms_membership', 'post_status' => 'publish', 'post_title' => 'Gold' ) );
+			update_post_meta( $post, '_llms_is_restricted', $on ? 'yes' : 'no' );
+			update_post_meta( $post, '_llms_restricted_levels', $on ? array( $level ) : array() );
+		},
+		// Visitors see its excerpt in place of its text.
+		'course' => fn ( bool $on, int $post ) => wp_update_post( array( 'ID' => $post, 'post_excerpt' => $on ? 'Come and learn with us.' : '' ) ),
+	),
+	's2Member'                 => array(
+		'here'     => fn (): bool => function_exists( 'is_permitted_by_s2member' ),
+		'post'     => fn ( bool $on, int $post ) => $s2_rule( $on, 'posts', (string) $post ),
+		'category' => fn ( bool $on, int $post, int $category ) => $s2_rule( $on, 'catgs', (string) $category ),
+		'type'     => fn ( bool $on ) => $s2_rule( $on, 'posts', 'all-pages' ),
+	),
+	'Kit'                      => array(
+		'here' => fn (): bool => function_exists( 'WP_ConvertKit' ),
+		'post' => fn ( bool $on, int $post ) => update_post_meta( $post, '_wp_convertkit_post_meta', array( 'form' => '-1', 'landing_page' => '', 'tag' => '', 'restrict_content' => $on ? 'product_12' : '' ) ),
+	),
+	// Only a site that is connected to WordPress.com has the newsletter, or one that says so.
+	'Jetpack'                  => array(
+		'here' => fn (): bool => function_exists( 'jetpack_subscriptions_load' ),
+		'post' => fn ( bool $on, int $post ) => $on ? update_post_meta( $post, '_jetpack_newsletter_access', 'subscribers' ) : delete_post_meta( $post, '_jetpack_newsletter_access' ),
+	),
 );
 
 // The steps that have a process of their own: "set <plugin> <rule> <on or off> <post> <category>" and "find <word>".
@@ -191,7 +239,7 @@ if ( isset( $args[4] ) ) {
 
 if ( isset( $args[0] ) ) {
 	wp_set_current_user( 1 );
-	echo 'found: ' . implode( ', ', wp_list_pluck( get_posts( array( 's' => $args[0], 'post_type' => array( 'post', 'page' ), 'suppress_filters' => false ) ), 'post_title' ) );
+	echo 'found: ' . implode( ', ', wp_list_pluck( get_posts( array( 's' => $args[0], 'post_type' => post_type_exists( 'course' ) ? array( 'post', 'page', 'course' ) : array( 'post', 'page' ), 'suppress_filters' => false ) ), 'post_title' ) );
 
 	return;
 }
@@ -236,6 +284,10 @@ $before_secret = str_repeat( 'Nobody needs to know more about it than what stand
 $category = (int) ( term_exists( 'Lounge', 'category' )['term_id'] ?? wp_insert_term( 'Lounge', 'category' )['term_id'] );
 $tried    = 0;
 
+// Some plugins end PHP in an event of theirs, and then the others wait for the next time.
+$background();
+$background();
+
 foreach ( $plugins as $plugin => $rules ) {
 	if ( ! $rules['here']() ) {
 		continue;
@@ -251,7 +303,7 @@ foreach ( $plugins as $plugin => $rules ) {
 			$name = $word();
 		} while ( levenshtein( $name, $secret ) < 5 );
 		$create = function ( string $title, int $parent = 0, string $more = '' ) use ( $run, $rule, $secret, $before_secret ): int {
-			$type = in_array( $rule, array( 'type', 'parent' ), true ) ? 'page' : 'post';
+			$type = array( 'type' => 'page', 'parent' => 'page', 'course' => 'course' )[ $rule ] ?? 'post';
 			$made = $run( "post create --porcelain --post_status=publish --post_type=$type --post_parent=$parent --post_title='$title' --post_content='{$before_secret}This handbook says that the code of the door is $secret.' $more" );
 
 			// PHP's own notices about WP-CLI may stand before the number.
