@@ -68,7 +68,7 @@ If the field has product numbers such as BAG-104, add `'is_code' => true`. Then 
 
 A plugin that keeps posts for its members says which they are. It is asked about some posts at a time, while nobody is logged in
 and no page is shown. [`Membership/`](../src/Indexing/Infrastructure/Membership) has the plugins that need not do this. MemberPress,
-WooCommerce Memberships, s2Member and Memberful are not among them.
+WooCommerce Memberships, Memberful, Restrict User Access, WP Fusion, Patreon WordPress and ContentProtector are not among them.
 
 ```php
 add_filter( 'ikes_fast_site_search_members_only', fn ( $members_only, $post_ids ) => array(

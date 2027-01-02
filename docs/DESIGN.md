@@ -304,12 +304,37 @@ These are medians. For a new index it is processor time, because other programs 
 | An editor saves a post, the whole request | 97 ms | 98 ms |
 | A visitor searches for a word in one of 50 tables of TablePress, the whole request | 371 ms, by WordPress | 25 ms |
 
+### Pages of a page builder
+
+Elementor, Beaver Builder and Page Builder by SiteOrigin keep the text of all parts of a page in its content, for searches, feeds and
+excerpts. Who may see a part is decided when the builder prints it, often by another plugin, and the content doesn't say so. So the
+index has the builder print such a page for nobody in particular, and keeps those lines of the content that are in there
+(`PageBuilders`). The page shows more, such as menus and lists of other posts, and that is not its own text.
+
+- **This is done only for pages where a part may be hidden.** Hiding goes through a few hooks of each builder, so these tell who can do
+  it. Of sixteen plugins it is known what stands in a layout when they hide something, and one query finds the pages that have it.
+  Some others only change how a part looks. Any other plugin or theme that listens there may hide something on every page, so
+  then all pages of this builder are printed.
+- **What can't be printed stays out.** In the admin nobody can print for visitors, so after a save the index has the title until the
+  background has read the page, and when the builder fails it stays that way.
+- **Who can hide parts is one of the corpus's influences.** When such a plugin is turned on or off all posts are read again, and a process
+  in which it does nothing still knows that it is there.
+- **Elementor makes excerpts from the content too,** with all its parts. `IndexingModule::with_hidden_parts_among()` says of which
+  pages that may show something hidden. Beaver Builder prints the layout for an excerpt, as whoever looks at it may see it. The one by
+  SiteOrigin makes its own from the first two rows.
+- **Without a page builder this costs nothing,** and with one but nobody who hides parts only a look at the hooks.
+
+Printing a small page takes Elementor 4 ms, Beaver Builder 1.3 and SiteOrigin's builder .3. To look for three settings in 20 layouts of
+220 KB takes 4 ms. Thirteen of the sixteen were tried on 2027-01-02, as a visitor sees the pages. Elementor Pro has to be
+bought, and what LifterLMS and TranslatePress write was only read in their code. A part that is shown at some hours or days only is
+read as it is at that moment.
+
 ### Posts that only members may read
 
 Membership plugins show everybody the title of such a post, and a message instead of its text. So the index has only its title,
 its terms and its author (`Field::is_open()`), and no result, count or correction can give away a word of the text.
 
-- **The membership plugin decides.** For each of the eleven that are supported there is a small class in `Membership/`. It asks
+- **The membership plugin decides.** For each of the seventeen that are supported there is a small class in `Membership/`. It asks
   the plugin itself, always for a visitor who isn't logged in and without a page, whoever saves the post and wherever. Some
   plugins answer differently on the page of a category or an author. Asking often takes several queries for a post. So where the
   plugin's data allows it, one query first finds the posts that can have a rule at all.
@@ -350,7 +375,7 @@ its terms and its author (`Field::is_open()`), and no result, count or correctio
   without any words and with another mark. So WordPress knows which ones these are and doesn't find them at all.
 - **Where nobody has asked who may read a post, WordPress sees only its title too.** That is so for all posts while there is no
   index, and for a type of posts that isn't indexed, when a query names it: `?post_type=topic&s=…`. WordPress's REST search names
-  all types. This only counts on a site where something can say that a post is for members: one of the eleven plugins, the filter
+  all types. This only counts on a site where something can say that a post is for members: one of the seventeen plugins, the filter
   `ikes_fast_site_search_members_only` or `post_password_required`. On all others WordPress looks into the whole text, as it does
   without this plugin.
 - **A search without filters is out of reach.** `get_posts()` turns them off unless it is told not to, and some live searches use
@@ -374,6 +399,20 @@ index 54 and the hourly comparison 23.
 | Content Control | 2.7.6 | 600 | 278 |
 | Restrict Content, now Kadence Memberships | 4.0.8 | 600 | 451 |
 | Paid Memberships Pro | 3.2.2 | 600 | 495 |
+
+And these on 2027-01-02, on a computer that had other work too:
+
+| Plugin | Version | Posts for members | Median of 5, ms |
+|---|---|---|---|
+| Kit | 3.5.8 | 600 | 88 |
+| LifterLMS | 11.1.6 | 600 | 111 |
+| Jetpack | 16.5.3 | 600 | 127 |
+| Profile Builder | 4.1.1 | 600 | 159 |
+| Advanced Access Manager | 8.0.2 | 600 | 291 |
+| s2Member | 261223 | 600 | 372 |
+
+With LifterLMS the text of a course or membership that has a sales page is out of the index, because its page shows visitors the sales
+page instead. Of the plugins that can't be asked, Restrict User Access, WP Fusion, Patreon WordPress and ContentProtector were tried too.
 
 These are the versions that were tried. Restrict Content Pro was not, and MemberPress is not supported. A site with these can name
 its posts with the filter `ikes_fast_site_search_members_only`.
@@ -677,8 +716,8 @@ before all others:
 - **No passage of a post that only members may read.** Some membership plugins protect only the page of the post and leave the text
   as it is in lists. There WordPress shows the first words, and it goes on doing that. The plugins are asked when the page is made,
   always for somebody who isn't logged in, 20 posts at a time. The index would not do: it hears of a new rule a moment later. That
-  was tried with all eleven, and with WP-Members and Paid Memberships Pro that moment would have shown the text.
-- **No passage at all next to a membership plugin that nobody can ask,** such as s2Member, until somebody answers
+  was tried with all of them, and with WP-Members and Paid Memberships Pro that moment would have shown the text.
+- **No passage at all next to a membership plugin that nobody can ask,** such as MemberPress, until somebody answers
   `ikes_fast_site_search_members_only`. The same when asking ends with an error.
 - **WordPress leaves out of an excerpt** what stands in shortcodes, synced patterns and blocks of other plugins, and behind "Read more". A
   word that is only there shows the theme's excerpt. It could be got, but a plugin may protect just that part on the page of the post.
@@ -824,7 +863,8 @@ shows the results of their own site next to the controls, and a control changes 
   kind of user. CI runs them on MySQL 5.7 and 8.0 and MariaDB 10.11, on
   WordPress 6.5 and the latest, and on a network.
 - `tests/plugins`: a script that tries the real membership plugins on a site that has them. For each kind of rule it looks at the
-  page, the search and the excerpts of the results as a visitor, before, during and after.
+  page, the search and the excerpts of the results as a visitor, before, during and after. Another one does the same with the real page
+  builders, and with plugins that hide parts of a page.
 - `tests/scripts`: the ranking in the browser and what the scripts of the settings page and the editors decide, with Node.js and
   nothing else.
 
