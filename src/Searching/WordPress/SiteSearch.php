@@ -227,9 +227,10 @@ final readonly class SiteSearch {
 
 	/**
 	 * @param list<list<string>> $patterns As page() and all() give them.
+	 * @param string             $search   What was typed.
 	 */
-	public function words( array $patterns ): ?SearchedWords {
-		return $patterns ? new SearchedWords( $patterns, $this->analysis->tokenizer ) : null;
+	public function words( array $patterns, string $search ): ?SearchedWords {
+		return $patterns ? new SearchedWords( $patterns, $this->analysis->tokenizer, $search ) : null;
 	}
 
 	/**

@@ -13,21 +13,27 @@ final readonly class MarkStyle {
 	public const string HTML_CLASS = 'ikes-fast-site-search-mark';
 
 	/**
-	 * How much of the text's own color can be behind it, by its lightness. Nobody has seen the page yet. But a theme with a text in
-	 * middle gray has hardly more contrast than it needs, and nothing of that may be taken. With these numbers no text that had
-	 * 4.5 to 1 had less with them, in 10,000 pairs of colors.
+	 * How light the gray behind a word is, by how light the word itself is ("y"): light behind dark text, and dark behind light text.
+	 * It is solid, because nobody has seen the page yet. So it doesn't matter what the theme has there.
 	 */
-	private const string STRENGTH = 'max(.48 - l,l - .78)';
+	private const string GRAY = 'max(min(.045,.2183*y - .0391),min(.65,(.25 - y)*1e9))';
+
+	/**
+	 * How much of its light the word keeps. One that is not dark enough for the light gray gets a little darker. With these numbers a
+	 * word has 4.5 to 1 or more, in each of the 16.7 million colors that a text can have.
+	 */
+	private const string KEPT = 'min(1,max(.1028/y,(y - .25)*1e9))';
 
 	public static function css( Marks $marks ): string {
 		$mark = 'mark.' . self::HTML_CLASS;
 		$css  = "$mark{" . self::look( $marks ) . '}';
 
 		if ( $marks->look === MarkLook::COLOR && $marks->color === null && $marks->share === null ) {
-			// Older browsers don't know this and have a thin line under the word instead. So has a text that is too weak for a color.
-			$css .= "@supports (color:oklch(from currentcolor l c h)){{$mark}{"
-				. self::behind( 'oklch(from currentcolor l c h/min(.18,' . self::STRENGTH . '))' )
-				. ';text-decoration-color:oklch(from currentcolor l c h/calc(1 - 16*' . self::STRENGTH . '))}}';
+			// Older browsers don't know this and have a thin line under the word instead. In "color" Chromium would miss it when the
+			// color of the text changes, as that of a link does under the pointer.
+			$css .= "@supports (color:color(from currentcolor xyz-d65 x y z)){{$mark}{text-decoration-line:none;"
+				. sprintf( '-webkit-text-fill-color:color(from currentcolor xyz-d65 calc(x*%1$s) calc(y*%1$s) calc(z*%1$s)/1);', self::KEPT )
+				. self::behind( sprintf( 'color(from currentcolor xyz-d65 calc(.9505*%1$s) %1$s calc(1.0888*%1$s)/1)', self::GRAY ) ) . '}}';
 		}
 
 		// Who has chosen colors for all pages gets those for a marked word.

@@ -221,7 +221,7 @@ final class SearchReplacement {
 			$limited = $found ? $this->limited_to( $found[0], $clauses, $where ) : null;
 
 			$search->corrections = $limited ? $site->corrections( $found[1] ) : null;
-			$search->words       = $limited ? $site->words( $found[2] ) : null;
+			$search->words       = $limited ? $site->words( $found[2], (string) $query->get( 's' ) ) : null;
 
 			return $limited;
 		}
@@ -236,7 +236,7 @@ final class SearchReplacement {
 		[ $search->page, $search->total, $corrections, $patterns ] = $found;
 
 		$search->corrections = $site->corrections( $corrections );
-		$search->words       = $site->words( $patterns );
+		$search->words       = $site->words( $patterns, (string) $query->get( 's' ) );
 		$search->has_limits  = trim( $clauses['limits'] ) !== '';
 
 		$clauses = $this->only( $search, $clauses, $graphql ? array( $for_all, '' ) : $where );
