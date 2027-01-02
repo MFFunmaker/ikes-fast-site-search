@@ -689,12 +689,24 @@ the text has a word at all, and the passage is cut from that. If there is none i
 **Which words.** Those that the search has looked for (`Ranking::patterns()`): other forms, synonyms, the right spelling, and all that go
 on where the last one ends. Words that a post can do without, such as "the", are not among them. They are kept in the object cache
 together with the page. `SearchedWords` reads the text by the rules of `Tokenizer`, so "l'homme" has "homme" in French. Tests compare
-both with 1,500 texts made of odd words.
+both with 1,500 texts made of odd words. Only "×" between two digits is read as "x" here, because WordPress shows "2x4" as "2×4".
+
+In scripts without spaces a search looks for pairs of characters, and these are in many other words too. Thai "กาแฟ" is coffee, and its
+first half "กา" is in nearly every sentence. So where all that was typed without a space stands together somewhere in a text, only that is
+marked there. Where it doesn't, the pairs are marked, because the post was found by them.
 
 **Which passage** (`PassageFinder`). As long as the theme wants it, and with as many different words as it can hold: the rarest first,
-then those nearest to each other. The first of them is in the first third, because many themes and the block "Excerpt" cut once more.
-It begins with a sentence if one begins there, or with "…" and a few words. In languages without spaces it can begin and end
-after each character, and counts characters where WordPress does. It never ends in the middle of a marked word.
+then those nearest to each other. The first of them is in the first third and has at most 12 words or 40 characters before it, because
+many themes and the block "Excerpt" cut once more. At the end of a text it may be in the first half, and the passage is shorter there. A
+text that fits as a whole is shown from its beginning.
+
+A passage begins with a sentence if one begins there, or with "…" and a few words. The row of a table is like a sentence, but its cells
+aren't: "9mm" says little without the "Caliber" before it (`PlainText`). In languages without spaces a passage can begin and end after each
+character, and counts characters where WordPress does. It never begins or ends in the middle of a marked word.
+
+It doesn't read all of a text if it need not. It goes through it in pieces of 600 bytes or more. A quick look tells which of the words
+may be in a piece, and only where there may be a better passage than before, it finds out where they stand. With 16,000 random texts and
+searches the passages were the same as from reading everything.
 
 **How marks get through a theme.** Many themes take all tags out of an excerpt or show them as text. So until the page is finished, two
 characters that nobody sees stand around each word (U+2063 and U+2064, taken out of the text before). `MarkedPage` then makes `<mark>`
@@ -702,14 +714,21 @@ of them. WordPress lets plugins change the finished page from 6.9 on (`wp_templa
 a buffer of our own. What a theme has put into an attribute, a script, a title, a text field or an address only loses them, and so
 does half of one that is left when a theme cuts after so many bytes. A template that answers a script gets plain text.
 
-**The color comes from the theme's text** (`MarkStyle`), because nobody has looked at the page before. Behind the word is the color of
-the text itself, so thin that the word can still be read: 18 % for nearly black or nearly white text, and less the nearer that is to
-gray, down to nothing. Then a thin line stands under the word, as in browsers that don't know how to do this. In 10,470 pairs of colors
-that have a contrast of at least 4.5 : 1, none fell below that with a mark. A marked word is also bolder, so nobody has to see
-the color. A mark is a little wider than its word but moves nothing. Measured in a browser on 2027-01-02, as the contrast of the
-worst marked word, without the mark in brackets: Twenty Twenty-One 7.4 (10.0) and dark 9.3 (16.6), Twenty Twenty-Five 12.7 (18.9) and
-in its dark style "Midnight" 5.6 (6.7), a shop of our own 9.7 (14.0) and dark 8.2 (12.9). axe finds nothing wrong with a mark in any
-of them. With forced colors a mark has the colors that the visitor has chosen.
+**The color comes from the theme's text** (`MarkStyle`), because nobody has looked at the page before. Behind the word is a gray that
+depends on how light the text is: a light one (#d3d3d3) behind dark text, and a dark one (#3c3c3c, or down to #212121 if the text is a
+middle gray) behind light text. It is solid, so it doesn't matter what the theme has there: a card, a picture, or a page that is dark at
+night. Text that isn't dark enough for the light gray gets a little darker in the mark, and text that is see-through gets solid.
+
+So a marked word has a contrast of at least 4.5 : 1 with each of the 16.7 million colors that a text can have. In Chromium and Firefox
+6,000 of them were measured. In two cases nobody can promise that: where a whole element has `opacity`, the page shines through the word
+and its mark, and with colors that only some screens have (outside of sRGB) it went down to 4.2.
+
+A marked word is also bolder, so nobody has to see the color. That helps where the page is about as gray as the mark, too. Browsers that
+don't know how to do this have a thin line under the word instead. A mark is a little wider than its word but moves nothing. Measured in
+Chromium on 2027-01-02, as the contrast of a marked word, without the mark in brackets: Twenty Twenty-One 8.9 (10.0), nearly black on
+white (#111111) 12.6 (18.9), dark gray on white (#333333) 8.4 (12.6), nearly white on a dark page (#eeeeee on #131313) 9.5 (16.0), and white
+on the blue of WordPress (#2271b1) 11.0 (5.2). In 21 looks of a page axe finds fault with a mark only where an element has `opacity`, and
+there the text is too weak without a mark too. With forced colors a mark has the colors that the visitor has chosen.
 
 The option `ikes_fast_site_search_marks` has `on`, `look` ("color", "line" or "bold") and `color` ("auto" or a color such as "#ffd54f"),
 and what was measured in the theme: `text`, the color of the word on that, and `share`, how strong the automatic color is. What is
@@ -718,6 +737,9 @@ is marked, and nowhere else.
 
 **Only the page's own list.** Feeds, the REST API, the head of the page, other lists of posts and results from WordPress or another
 plugin stay as they are. So do themes that show whole texts or none at all.
+
+A theme that takes the posts out of `$wp_query->posts` itself, without `the_post()`, gets no passages and no marks. WordPress doesn't say
+then that this is the page's list, and it could as well be one in a sidebar.
 
 **What it costs,** on a page of ten results with Twenty Twenty-One, measured on 2027-01-02 with both versions in turns:
 
@@ -736,6 +758,11 @@ many posts without written excerpts cost the same with WordPress alone. The sear
 A page without a search and one that finds nothing load no file of this and ask the database nothing more, and neither does a page
 of results. With a membership plugin come its own answers for these posts: .3 to 6 ms for ten protected ones, with the seven
 that could be measured.
+
+These numbers are from before the texts were read in pieces. Ten texts of 5,000 words take 5.4 ms more than without passages since then,
+measured in the same way. It takes longest where the words stand nearly everywhere: 9.9 ms for ten lists of 500 product numbers that all
+begin with "QZ", when somebody types "qz", and 35 ms for "qz 12". With twelve of the most common words and ten texts of 5,000 words it is
+18.5 ms.
 
 A plugin that keeps the finished excerpt or the whole card of a post, and shows it on other pages again, would keep the passage of one
 search. `ikes_fast_site_search_shows_passage` ends that for a site.

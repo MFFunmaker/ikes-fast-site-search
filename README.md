@@ -13,7 +13,7 @@ This plugin makes an index of your site, like the one at the back of a book, and
 ## What you get
 
 - **Typos are fine.** "remingtno" finds "remington", as long as that word is somewhere on your site. A line above the results tells people which word was used: "Showing results for **remington**".
-- **People see why a page was found.** Each result shows the part of the text where their words are, with the words marked. The marks take their color from your theme. If you've written an excerpt yourself and one of the words is in it, that stays.
+- **People see why a page was found.** Each result shows the part of the text where their words are, with the words marked. The marks suit your theme, light or dark, because their gray depends on the color of your text. If you've written an excerpt yourself and one of the words is in it, that stays.
 - **The best match comes first.** A word counts for more in a title than in the text, and a rare word counts for more than a common one.
 - **People don't have to finish the word.** "remi" already finds "remington". In English, "hunting" finds "hunt" too.
 - **More of your site is searched.** That includes categories, tags, excerpts, author names and SKUs, plus any custom fields you pick.

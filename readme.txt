@@ -16,7 +16,7 @@ WordPress looks through every post for the exact letters that a visitor typed. P
 
 * **The best posts come first.** Each word counts for more in a title than in a text, and for more when few posts have it.
 * **Typos are forgiven.** "remingtno" finds "remington", if your site has that word. A line above the results says which word was used: "Showing results for remington".
-* **The results show why a post was found.** Each one shows the passage where the words stand, with the words marked in a color that comes from your theme. An excerpt that you have written yourself stays if one of the words is in it.
+* **The results show why a post was found.** Each one shows the passage where the words stand, with the words marked in a gray that suits the color of your theme's text. An excerpt that you have written yourself stays if one of the words is in it.
 * **Other forms of a word are found**, in English: "hunting" also finds "hunt".
 * **The last word may be unfinished**, so "remi" finds "remington".
 * **More is searched:** categories, tags and other public taxonomies, excerpts, authors' names and product codes (SKUs), besides titles and texts.
@@ -156,6 +156,8 @@ This removes it, and typos are still corrected:
 Then none of them is in the text that is shown there. The post may have been found by its title, by a category or by a custom field, and then you see the excerpt that your theme always shows. Words in synced patterns, shortcodes and blocks of other plugins are found too, and so are those behind "Read more", but WordPress leaves all of these out of excerpts.
 
 Some themes show the whole text of each result, or none at all. Those stay as they are. Nothing is marked in results that WordPress finds itself, such as those for a "quoted phrase", and in lists that another plugin makes.
+
+A few themes take the results out of WordPress's list themselves and don't use its loop, the one with `the_post()`. Then you see the theme's own excerpts, and nothing is marked. Only the author of the theme can change that.
 
 = Is the text of synced patterns, tables and shortcodes found? =
 
