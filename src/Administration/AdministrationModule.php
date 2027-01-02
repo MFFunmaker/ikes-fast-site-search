@@ -38,7 +38,7 @@ final readonly class AdministrationModule {
 		$settings = function ( ?IndexManagement $index = null, ?SearchTuning $tuning = null ) use ( $left_out ): SiteSettings {
 			$index ??= $this->indexing->management();
 
-			return new SiteSettings( $index, $tuning ?? $this->searching->tuning(), new FieldNames(), $left_out( $index ), $this->language->site_locale() );
+			return new SiteSettings( $index, $tuning ?? $this->searching->tuning(), new FieldNames(), $left_out( $index ), $this->searching->marks(), $this->language->site_locale() );
 		};
 
 		$checkbox = fn () => new LeaveOutCheckbox( $file, $this->searching->left_out( ... ), $this->indexing->searchable_types( ... ) );
@@ -56,6 +56,7 @@ final readonly class AdministrationModule {
 				$settings,
 				$this->indexing->management( ... ),
 				$this->searching->tuning( ... ),
+				$this->searching->marks( ... ),
 				fn () => new CustomFields( new Database( $GLOBALS['wpdb'] ), $GLOBALS['wpdb']->posts, $GLOBALS['wpdb']->postmeta ),
 				$left_out,
 			) )->register()

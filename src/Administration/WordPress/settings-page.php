@@ -15,10 +15,10 @@ defined( 'ABSPATH' ) || exit;
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- SettingsPage::show() includes this file, so nothing here is global.
 
 /**
- * Which tab a section is on. Those of the other tabs are on the page too, so what isn't saved yet stays when somebody goes there.
+ * Which tabs a section is on. Those of the other tabs are on the page too, so what isn't saved yet stays when somebody goes there.
  */
-$on = static function ( string $name ) use ( $tab ): void {
-	printf( 'data-on="%s"%s', esc_attr( $name ), $name === $tab ? '' : ' hidden' );
+$on = static function ( string ...$names ) use ( $tab ): void {
+	printf( 'data-on="%s"%s', esc_attr( implode( ' ', $names ) ), in_array( $tab, $names, true ) ? '' : ' hidden' );
 };
 
 /**
@@ -87,6 +87,38 @@ $show_rule = static function ( array $rule ): void {
 	</li>
 	<?php
 };
+
+/**
+ * Some choices, of which one counts.
+ *
+ * @param array<string, string> $choices What each one is called, by its value.
+ */
+$show_choices = static function ( string $name, array $choices, string $chosen ): void {
+	foreach ( $choices as $value => $label ) :
+		?>
+		<label class="fss-check"><input type="radio" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $value ); ?>"<?php checked( $value, $chosen ); ?>><span><?php echo esc_html( $label ); ?></span></label>
+		<?php
+	endforeach;
+};
+
+/**
+ * One color for marked words, as a round swatch.
+ *
+ * @param array{string, string}|null $colors The one behind a word and the one under it. Null where these aren't known yet.
+ */
+$show_color = static function ( string $value, string $label, string $style, ?array $colors = null ): void {
+	?>
+	<label><input type="radio" name="fss-marks-color" value="<?php echo esc_attr( $value ); ?>"<?php echo $colors ? sprintf( ' data-color="%s" data-line="%s"', esc_attr( $colors[0] ), esc_attr( $colors[1] ) ) : ''; ?>><span style="<?php echo esc_attr( $style ); ?>"></span><b><?php echo esc_html( $label ); ?></b></label>
+	<?php
+};
+
+// Black can be read on all that go behind a word. Those that go under it have 3 to 1 or more, in a light theme and in a dark one.
+$mark_colors = array(
+	'amber' => array( __( 'Amber', 'ikes-fast-site-search' ), '#ffcf5c', '#a87000' ),
+	'green' => array( __( 'Green', 'ikes-fast-site-search' ), '#a6e3a1', '#2e8b3d' ),
+	'blue'  => array( __( 'Blue', 'ikes-fast-site-search' ), '#a9d3ff', '#2a7dd4' ),
+	'pink'  => array( __( 'Pink', 'ikes-fast-site-search' ), '#ffb8d2', '#d6408a' ),
+);
 
 $most_posts = max( array( 1, ...array_column( $settings['types'], 'posts' ) ) );
 ?>
@@ -229,6 +261,90 @@ $most_posts = max( array( 1, ...array_column( $settings['types'], 'posts' ) ) );
 				</div>
 			</section>
 
+			<section class="fss-wide" aria-labelledby="fss-marks" data-marks <?php $on( 'site' ); ?>>
+				<div class="fss-chosen">
+					<h2 id="fss-marks"><?php esc_html_e( 'Marked words', 'ikes-fast-site-search' ); ?></h2>
+					<p><?php esc_html_e( 'A result can show the passage where the searched words stand, so people see why it was found.', 'ikes-fast-site-search' ); ?></p>
+					<label class="fss-check"><input type="checkbox" data-marks-on<?php checked( $settings['marks']['on'] ); ?>><span><?php esc_html_e( 'Mark the searched words in the results', 'ikes-fast-site-search' ); ?></span></label>
+					<div class="fss-marking" data-marking<?php echo $settings['marks']['on'] ? '' : ' hidden'; ?>>
+						<fieldset>
+							<legend class="screen-reader-text"><?php esc_html_e( 'How they are marked', 'ikes-fast-site-search' ); ?></legend>
+							<?php
+							$show_choices(
+								'fss-marks-look',
+								array(
+									'color' => __( 'Color behind the word', 'ikes-fast-site-search' ),
+									'line'  => __( 'Line under the word', 'ikes-fast-site-search' ),
+									'bold'  => __( 'Only bold', 'ikes-fast-site-search' ),
+								),
+								$settings['marks']['look']
+							);
+							?>
+						</fieldset>
+						<fieldset class="fss-colors" data-colors>
+							<legend><?php esc_html_e( 'Color', 'ikes-fast-site-search' ); ?></legend>
+							<?php
+							$show_color( 'auto', __( 'Automatic', 'ikes-fast-site-search' ), 'background:linear-gradient(135deg,#d3d3d3 50%,#3c3c3c 50%)' );
+
+							foreach ( $mark_colors as $name => $color ) {
+								$show_color( $name, $color[0], "--color:$color[1];--line:$color[2]", array( $color[1], $color[2] ) );
+							}
+
+							$show_color( 'own', __( 'Your own', 'ikes-fast-site-search' ), 'background:conic-gradient(#e5484d,#f2b233,#46a758,#3e63dd,#8e4ec6,#e5484d)' );
+							?>
+							<input type="color" value="#ffcf5c" list="fss-theme-colors" aria-label="<?php esc_attr_e( 'Your own color', 'ikes-fast-site-search' ); ?>" data-own-color hidden>
+							<datalist id="fss-theme-colors">
+								<?php foreach ( $settings['theme_colors'] as $color ) : ?>
+									<option value="<?php echo esc_attr( $color ); ?>"></option>
+								<?php endforeach; ?>
+							</datalist>
+						</fieldset>
+						<div class="fss-contrast">
+							<div role="status" data-contrast></div>
+							<button type="button" class="fss-quiet" data-better hidden><span class="fss-swatch" aria-hidden="true"></span><?php esc_html_e( 'Take a stronger one', 'ikes-fast-site-search' ); ?></button>
+						</div>
+					</div>
+					<fieldset data-passages aria-describedby="fss-passages-help">
+						<legend><?php esc_html_e( 'What a result shows', 'ikes-fast-site-search' ); ?></legend>
+						<?php
+						$show_choices(
+							'fss-marks-passage',
+							array(
+								'automatic' => __( 'The passage with the words, unless you wrote an excerpt', 'ikes-fast-site-search' ),
+								'always'    => __( 'Always the passage with the words', 'ikes-fast-site-search' ),
+								'never'     => __( 'The excerpt your theme shows', 'ikes-fast-site-search' ),
+							),
+							$settings['marks']['passage']
+						);
+						?>
+					</fieldset>
+					<p id="fss-passages-help"><?php esc_html_e( 'If you keep posts for members with code of your own, take the last one, because WordPress doesn’t tell a search about such code.', 'ikes-fast-site-search' ); ?></p>
+				</div>
+				<div class="fss-shown">
+					<p id="fss-shown" data-shown-title><?php esc_html_e( 'Your own results', 'ikes-fast-site-search' ); ?></p>
+					<div class="fss-page" data-shown></div>
+					<div class="fss-page fss-example" data-example hidden>
+						<?php foreach ( array( 'light', 'dark' ) as $theme ) : ?>
+							<div data-theme="<?php echo esc_attr( $theme ); ?>">
+								<strong><?php esc_html_e( 'How to dry a tent', 'ikes-fast-site-search' ); ?></strong>
+								<?php
+								/* translators: %1$s and %2$s are put around the word that somebody has searched for */
+								echo wp_kses( sprintf( __( 'Never pack it away wet. Hang the %1$stent%2$s over a rope for a day, and brush off the sand when it is dry.', 'ikes-fast-site-search' ), '<mark class="ikes-fast-site-search-mark">', '</mark>' ), array( 'mark' => array( 'class' => true ) ) );
+								?>
+							</div>
+						<?php endforeach; ?>
+					</div>
+					<p role="status" data-shown-note hidden></p>
+					<p data-whole-texts hidden>
+						<?php
+						echo wp_is_block_theme()
+							? esc_html__( 'Your theme shows the whole text of each result. To show short ones, open Appearance → Editor → Templates → Search Results, and put the block “Excerpt” in place of the block “Content”.', 'ikes-fast-site-search' )
+							: esc_html__( 'Your theme shows the whole text of each result. Many themes have a setting for short ones, called excerpts, under Appearance → Customize.', 'ikes-fast-site-search' );
+						?>
+					</p>
+				</div>
+			</section>
+
 			<div class="fss-bar" data-bar inert>
 				<div>
 					<p role="status" data-bar-text></p>
@@ -242,7 +358,7 @@ $most_posts = max( array( 1, ...array_column( $settings['types'], 'posts' ) ) );
 			</div>
 		</form>
 
-		<aside class="fss-preview" data-preview aria-labelledby="fss-preview-label">
+		<aside class="fss-preview" data-preview aria-labelledby="fss-preview-label" <?php $on( 'ranking', 'content' ); ?>>
 			<form role="search" autocomplete="off">
 				<label for="fss-search" id="fss-preview-label"><?php esc_html_e( 'Try a search', 'ikes-fast-site-search' ); ?></label>
 				<input type="search" id="fss-search" value="<?php echo esc_attr( $settings['search'] ); ?>" autocomplete="off" spellcheck="false" enterkeyhint="search">

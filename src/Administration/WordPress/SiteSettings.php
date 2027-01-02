@@ -8,6 +8,7 @@ use IkesFastSiteSearch\Indexing\Application\Contracts\Field;
 use IkesFastSiteSearch\Indexing\Application\Contracts\IndexManagement;
 use IkesFastSiteSearch\Searching\Application\Contracts\Preview;
 use IkesFastSiteSearch\Searching\Application\Contracts\PreviewedPost;
+use IkesFastSiteSearch\Searching\Application\Contracts\ResultMarks;
 use IkesFastSiteSearch\Searching\Application\Contracts\SearchTuning;
 use IkesFastSiteSearch\Shared\Infrastructure\DatabaseError;
 
@@ -30,6 +31,7 @@ final class SiteSettings {
 		private readonly SearchTuning $tuning,
 		private readonly FieldNames $names,
 		private readonly LeftOutList $left_out,
+		private readonly ResultMarks $marks,
 		private readonly string $locale,
 	) {}
 
@@ -59,6 +61,10 @@ final class SiteSettings {
 			'types'               => $types,
 			'rules'               => $this->left_out->rules( $this->tuning->rules() ),
 			'single'              => $this->left_out->one_by_one(),
+			'marks'               => $this->marks->current(),
+			'mark_styles'         => $this->marks->styles(),
+			'results_page'        => $this->marks->page(),
+			'theme_colors'        => self::theme_colors(),
 			'status'              => $status,
 			'search'              => $search,
 			'searches'            => $searches,
@@ -73,7 +79,7 @@ final class SiteSettings {
 	/**
 	 * What can be changed on the page, as it is saved now.
 	 *
-	 * @return array{weights: array<string, float>, labels: array<string, string>, synonyms: list<list<string>>, left_out_types: list<string>, meta_keys: list<string>, rules: list<string>}
+	 * @return array{weights: array<string, float>, labels: array<string, string>, synonyms: list<list<string>>, left_out_types: list<string>, meta_keys: list<string>, rules: list<string>, marks: array<string, mixed>}
 	 */
 	public function saved(): array {
 		$fields = $this->fields();
@@ -85,7 +91,17 @@ final class SiteSettings {
 			'left_out_types' => array_keys( $this->index->types(), false, true ),
 			'meta_keys'      => array_map( Field::key( ... ), $this->custom_fields() ),
 			'rules'          => $this->tuning->rules(),
+			'marks'          => $this->marks->current(),
 		);
+	}
+
+	/**
+	 * @return list<string> Those that the theme offers in the editor, as far as they are written in six digits.
+	 */
+	private static function theme_colors(): array {
+		$colors = array_column( (array) wp_get_global_settings( array( 'color', 'palette', 'theme' ) ), 'color' );
+
+		return array_values( array_unique( array_map( strtolower( ... ), preg_grep( '/^#[0-9a-f]{6}$/i', $colors ) ) ) );
 	}
 
 	/**

@@ -5,6 +5,7 @@ namespace IkesFastSiteSearch\Administration\WordPress;
 use Closure;
 use IkesFastSiteSearch\Administration\Infrastructure\CustomFields;
 use IkesFastSiteSearch\Indexing\Application\Contracts\IndexManagement;
+use IkesFastSiteSearch\Searching\Application\Contracts\ResultMarks;
 use IkesFastSiteSearch\Searching\Application\Contracts\SearchTuning;
 use InvalidArgumentException;
 use RuntimeException;
@@ -28,6 +29,7 @@ final readonly class SettingsRoutes {
 	 * @param Closure(?IndexManagement=, ?SearchTuning=): SiteSettings $settings
 	 * @param Closure(): IndexManagement                               $index
 	 * @param Closure(): SearchTuning                                  $tuning
+	 * @param Closure(): ResultMarks                                   $marks
 	 * @param Closure(): CustomFields                                  $custom_fields
 	 * @param Closure(): LeftOutList                                   $left_out
 	 */
@@ -35,6 +37,7 @@ final readonly class SettingsRoutes {
 		private Closure $settings,
 		private Closure $index,
 		private Closure $tuning,
+		private Closure $marks,
 		private Closure $custom_fields,
 		private Closure $left_out,
 	) {}
@@ -84,6 +87,28 @@ final readonly class SettingsRoutes {
 			'left_out_types' => $names,
 			'rules'          => $rules,
 		);
+		$one_of  = fn ( array $values ) => array(
+			'type'     => 'string',
+			'enum'     => $values,
+			'required' => true,
+		);
+		$marks   = array(
+			'type'                 => 'object',
+			'properties'           => array(
+				'on'      => array(
+					'type'     => 'boolean',
+					'required' => true,
+				),
+				'look'    => $one_of( ResultMarks::LOOKS ),
+				'color'   => array(
+					'type'     => 'string',
+					'pattern'  => '^(?:auto|#[0-9a-f]{6})$',
+					'required' => true,
+				),
+				'passage' => $one_of( ResultMarks::PASSAGES ),
+			),
+			'additionalProperties' => false,
+		);
 
 		$words = array(
 			'type'      => 'string',
@@ -105,7 +130,18 @@ final readonly class SettingsRoutes {
 				'thorough' => $thorough,
 			) + $choices
 		);
-		$this->route( 'settings', 'POST', $this->save( ... ), array_map( fn ( array $arg ) => array( 'required' => false ) + $arg, array( 'meta_keys' => $meta_keys ) + $choices ) );
+		$this->route(
+			'settings',
+			'POST',
+			$this->save( ... ),
+			array_map(
+				fn ( array $arg ) => array( 'required' => false ) + $arg,
+				array(
+					'meta_keys' => $meta_keys,
+					'marks'     => $marks,
+				) + $choices
+			)
+		);
 		$this->route( 'index', 'GET', fn () => ( $this->settings )()->status() );
 		$this->route( 'index/work', 'POST', $this->work( ... ) );
 		$this->route( 'index/rebuild', 'POST', $this->rebuild( ... ) );
@@ -223,6 +259,10 @@ final readonly class SettingsRoutes {
 					'words'  => $unusable,
 				)
 			);
+		}
+
+		if ( $request['marks'] !== null ) {
+			( $this->marks )()->save( $request['marks'] );
 		}
 
 		$left_out ??= array_keys( $index->types(), false, true );

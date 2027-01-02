@@ -28,7 +28,7 @@ final readonly class MarkStyle {
 		$mark = 'mark.' . self::HTML_CLASS;
 		$css  = "$mark{" . self::look( $marks ) . '}';
 
-		if ( $marks->look === MarkLook::COLOR && $marks->color === null && $marks->share === null ) {
+		if ( $marks->look === MarkLook::COLOR && $marks->color === null ) {
 			// Older browsers don't know this and have a thin line under the word instead. In "color" Chromium would miss it when the
 			// color of the text changes, as that of a link does under the pointer.
 			$css .= "@supports (color:color(from currentcolor xyz-d65 x y z)){{$mark}{text-decoration-line:none;"
@@ -46,8 +46,7 @@ final readonly class MarkStyle {
 		return match ( true ) {
 			$marks->look === MarkLook::BOLD => 'font-weight:700;color:inherit;background:none;padding:0',
 			$marks->look === MarkLook::LINE => 'font-weight:600;color:inherit;background:none;padding:0;' . self::line( '2px', $color ?? 'currentcolor' ),
-			$color !== null                 => 'font-weight:600;color:' . ( $marks->text ?? 'inherit' ) . ';' . self::behind( $color ),
-			$marks->share !== null          => 'font-weight:600;color:inherit;' . self::behind( "color-mix(in srgb,currentcolor $marks->share%,transparent)" ),
+			$color !== null                 => "font-weight:600;color:$marks->text;" . self::behind( $color ),
 			default                         => 'font-weight:600;color:inherit;background:none;padding:0;' . self::line( '1px', 'currentcolor' ),
 		};
 	}
