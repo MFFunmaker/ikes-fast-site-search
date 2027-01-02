@@ -253,7 +253,7 @@ $most_posts = max( array( 1, ...array_column( $settings['types'], 'posts' ) ) );
 							<input type="search" data-for="pages" data-narrow aria-label="<?php esc_attr_e( 'Find a page by its title', 'ikes-fast-site-search' ); ?>" placeholder="<?php esc_attr_e( 'Find by title', 'ikes-fast-site-search' ); ?>" autocomplete="off" spellcheck="false" hidden>
 							<select data-for="pages" data-choices aria-label="<?php esc_attr_e( 'Page', 'ikes-fast-site-search' ); ?>" aria-describedby="fss-subpages" hidden></select>
 						</div>
-						<p id="fss-subpages" data-for="pages" hidden><?php esc_html_e( 'Subpages are pages that have this one as their “Parent” in the page editor. If there are none, only the page itself is left out.', 'ikes-fast-site-search' ); ?></p>
+						<p id="fss-subpages" data-for="pages" hidden><?php esc_html_e( 'Subpages are pages placed under another page, such as “Our team” under “About us”. If there are none, only the page itself is left out.', 'ikes-fast-site-search' ); ?></p>
 						<div class="fss-ends">
 							<p role="status" data-would></p>
 							<button type="button" class="fss-quiet" data-cancel-rule><?php esc_html_e( 'Cancel', 'ikes-fast-site-search' ); ?></button>
