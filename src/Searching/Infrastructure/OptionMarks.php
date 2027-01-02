@@ -7,8 +7,8 @@ use IkesFastSiteSearch\Searching\Domain\Marks;
 use IkesFastSiteSearch\Searching\Domain\PassageUse;
 
 /**
- * Keeps how words are marked in an option of its own: an array with "on", "look", "color", with "text" and "share" what the
- * settings page has measured in the theme, and with "passage" which results show the passage with the words.
+ * Keeps how words are marked in an option of its own: an array with "on", "look", "color", and with "passage" which results show
+ * the passage with the words.
  */
 final readonly class OptionMarks {
 
@@ -28,9 +28,25 @@ final readonly class OptionMarks {
 			(bool) ( $saved['on'] ?? true ),
 			MarkLook::tryFrom( $text( 'look' ) ?? '' ) ?? MarkLook::COLOR,
 			$text( 'color' ),
-			$text( 'text' ),
-			is_numeric( $saved['share'] ?? null ) ? (int) $saved['share'] : null,
 			PassageUse::tryFrom( $text( 'passage' ) ?? '' ) ?? PassageUse::AUTOMATIC
+		);
+	}
+
+	public static function save( Marks $marks ): void {
+		update_option( self::OPTION, self::written( $marks ), true );
+		// Somebody may have turned this off, and with the same value WordPress doesn't look at it.
+		wp_set_option_autoload( self::OPTION, true );
+	}
+
+	/**
+	 * @return array{on: bool, look: string, color: string, passage: string}
+	 */
+	public static function written( Marks $marks ): array {
+		return array(
+			'on'      => $marks->is_on,
+			'look'    => $marks->look->value,
+			'color'   => $marks->color ?? 'auto',
+			'passage' => $marks->passage->value,
 		);
 	}
 }

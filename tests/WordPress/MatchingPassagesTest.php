@@ -7,6 +7,7 @@
 use IkesFastSiteSearch\Searching\Domain\PassageFinder;
 use IkesFastSiteSearch\Searching\Domain\SearchedWords;
 use IkesFastSiteSearch\Searching\Infrastructure\OptionMarks;
+use IkesFastSiteSearch\Searching\WordPress\FramedResults;
 use IkesFastSiteSearch\Searching\WordPress\MarkedPage;
 use IkesFastSiteSearch\Searching\WordPress\MatchingPassages;
 use IkesFastSiteSearch\Shared\Infrastructure\DatabaseError;
@@ -97,6 +98,41 @@ it( 'marks what the post was found by', function ( string $search, string $text,
 	'an accent as HTML'   => array( 'kokkenskab', 'Et k&oslash;kkenskab &amp; en stol.', 'Et [køkkenskab] &amp; en stol.' ),
 	'quotes around it'    => array( 'oak', 'We call it "oak", and it is Ike\'s oak\'s best.', 'We call it “[oak]”, and it is Ike’s [oak]’s best.' ),
 	'two cells of a table' => array( 'oak pine', '<table><tr><td>Oak</td><td>Pine</td></tr></table>', '[Oak] [Pine]' ),
+) );
+
+it( 'shows and marks a size, of whose "x" WordPress makes another sign', function ( string $search, string $text, string $shown ) {
+	a_post( 'Result', str_repeat( FILLER, 9 ) . $text );
+
+	expect( excerpt( $search ) )->toContain( $shown );
+} )->with( array(
+	'lumber'            => array( '2x4', 'We have 2x4 and 12x40.', 'We have [2×4] and 12×40.' ),
+	'with another word' => array( '2x4 lumber', 'We have 2x4 lumber.', 'We have [2×4] [lumber].' ),
+	'a caliber'         => array( '7.62x39', 'Brass for 7.62x39 and 9x19mm.', 'Brass for [7.62×39] and 9x19mm.' ),
+	'tires'             => array( '12x70', 'Tires of 12x70.', 'Tires of [12×70].' ),
+) );
+
+it( 'marks in Thai the word that was typed, and no others with a part of it', function ( array $more, string $distinct ) {
+	a_post( 'Result', 'แฟนของฉันชอบการเดินทาง และดื่มกาแฟทุกวัน อากาศดีมาก' );
+
+	with_filter(
+		'posts_distinct',
+		fn () => $distinct,
+		fn () => expect( excerpt( 'กาแฟ', null, $more ) )->toBe( 'แฟนของฉันชอบการเดินทาง และดื่ม[กาแฟ]ทุกวัน อากาศดีมาก' )
+	);
+} )->with( array(
+	'the best first'                   => array( array(), '' ),
+	'in a statement of another plugin' => array( array( 'orderby' => 'date' ), 'DISTINCT' ),
+) );
+
+it( 'begins in a table with what a row is called, and not with its value', function ( string $html, string $begins ) {
+	a_post( 'Result', str_repeat( FILLER, 3 ) . $html . str_repeat( FILLER, 9 ) );
+
+	expect( excerpt( 'merino' ) )->toStartWith( $begins );
+} )->with( array(
+	'two cells'                 => array( '<table><tr><td>Brand</td><td>Ours</td></tr><tr><td>Material</td><td>Merino wool</td></tr><tr><td>Care</td><td>By hand</td></tr></table>', 'Material [Merino] wool Care By hand Boards' ),
+	'with paragraphs, as in WooCommerce' => array( "<table><tr>\n<th scope=\"row\">Brand</th>\n<td><p>Ours</p>\n</td></tr><tr>\n<th scope=\"row\">Material</th>\n<td class=\"value\"><p>Merino wool</p>\n<p>Or silk</p></td></tr></table>", 'Material [Merino] wool Or silk Boards' ),
+	'a term and what it means'  => array( '<dl><dt>Brand</dt><dd>Ours</dd><dt>Material</dt><dd>Merino wool</dd><dt>Care</dt><dd>By hand</dd></dl>', 'Material [Merino] wool Care By hand Boards' ),
+	'an item of a list'         => array( '<ul><li>Our brand</li><li>Merino wool</li><li>By hand</li></ul>', '[Merino] wool By hand Boards' ),
 ) );
 
 it( 'begins with a sentence, and says with the theme\'s own sign that there is more', function () {
@@ -323,7 +359,7 @@ it( 'shows no passage at all next to a membership plugin that nobody can ask', f
 		function () use ( $has_passage ) {
 			$shown = excerpts( 'zanzibar' );
 			expect( str_contains( $shown['Handbook'], 'The door code is [zanzibar].' ) )->toBe( $has_passage )
-				->and( $shown['Handbook'] )->toStartWith( $has_passage ? 'Boards' : 'Hints for everybody.' )
+				->and( $shown['Handbook'] )->toStartWith( $has_passage ? '…a year' : 'Hints for everybody.' )
 				->and( $shown['Zanzibar'] )->toStartWith( '[Zanzibar] is an island.' );
 
 			// As soon as somebody says which posts these are, the others get their passage.
@@ -477,11 +513,9 @@ it( 'looks as its option says, and as after installing when nobody can read that
 	expect( visited( array( 's' => 'oak' ), theme() ) )->toContain( $style );
 } )->with( array(
 	'a color'                 => array( array( 'on' => true, 'look' => 'color', 'color' => '#ffd54f' ), 'color:#000000;background:#ffd54f' ),
-	'the color and what was measured' => array( array( 'on' => true, 'look' => 'color', 'color' => '#ffd54f', 'text' => 'inherit' ), 'color:inherit;background:#ffd54f' ),
-	'the strength that was measured'  => array( array( 'on' => true, 'look' => 'color', 'color' => 'auto', 'share' => 12 ), 'currentcolor 12%' ),
 	'a line'                  => array( array( 'look' => 'line', 'color' => 'auto' ), 'text-decoration-thickness:2px' ),
 	'bold'                    => array( array( 'look' => 'bold' ), 'font-weight:700' ),
-	'no look that there is'   => array( array( 'look' => 'blink', 'color' => array( 'red' ), 'share' => 'much' ), 'from currentcolor' ),
+	'no look that there is'   => array( array( 'look' => 'blink', 'color' => array( 'red' ) ), 'from currentcolor' ),
 	'a text'                  => array( 'nonsense', 'from currentcolor' ),
 	'a style in the color'    => array( array( 'color' => '#ffd54f}body{display:none' ), 'from currentcolor' ),
 ) );
@@ -670,13 +704,14 @@ it( 'shows no passage when nobody can tell which posts are for members', functio
 
 it( 'loads nothing of it on any other page', function () {
 	a_post( 'Kitchen', 'The cabinets are made of oak.' );
-	$classes = ' apply_filters( "template_include", "index.php" ); foreach ( array( ' . implode( ', ', array_map( fn ( string $class ) => '"' . addslashes( $class ) . '"', array( MatchingPassages::class, MarkedPage::class, OptionMarks::class, SearchedWords::class, PassageFinder::class ) ) ) . ' ) as $class ) { echo (int) class_exists( $class, false ); }';
+	$classes = ' apply_filters( "template_include", "index.php" ); foreach ( array( ' . implode( ', ', array_map( fn ( string $class ) => '"' . addslashes( $class ) . '"', array( MatchingPassages::class, MarkedPage::class, OptionMarks::class, SearchedWords::class, PassageFinder::class, FramedResults::class ) ) ) . ' ) as $class ) { echo (int) class_exists( $class, false ); }';
 
-	expect( another_request( 'wp( "s=oak" );' . $classes ) )->toStartWith( '1111' )
-		->and( another_request( 'wp( "" );' . $classes ) )->toBe( '00000' )
-		->and( another_request( 'wp( "s=elephant" );' . $classes ) )->toMatch( '/^000[01]0$/' )
+	// The page that the settings show in a frame needs a class that no other one has.
+	expect( another_request( 'wp( "s=oak" ); remove_action( "template_redirect", "redirect_canonical" ); do_action( "template_redirect" );' . $classes ) )->toMatch( '/^1111[01]0$/' )
+		->and( another_request( 'wp( "" );' . $classes ) )->toBe( '000000' )
+		->and( another_request( 'wp( "s=elephant" );' . $classes ) )->toMatch( '/^000[01]00$/' )
 		// A list with a search on a page that is none.
-		->and( another_request( 'wp( "" ); new WP_Query( "s=oak" );' . $classes ) )->toMatch( '/^000[01]0$/' );
+		->and( another_request( 'wp( "" ); new WP_Query( "s=oak" );' . $classes ) )->toMatch( '/^000[01]00$/' );
 } );
 
 it( 'counts characters in the languages in which WordPress does', function () {

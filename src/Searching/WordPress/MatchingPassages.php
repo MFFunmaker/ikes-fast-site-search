@@ -7,7 +7,6 @@ use IkesFastSiteSearch\Searching\Domain\Passage;
 use IkesFastSiteSearch\Searching\Domain\PassageFinder;
 use IkesFastSiteSearch\Searching\Domain\PassageUse;
 use IkesFastSiteSearch\Searching\Domain\SearchedWords;
-use IkesFastSiteSearch\Shared\Infrastructure\InlineTags;
 use WP_Post;
 use WP_Query;
 
@@ -19,9 +18,6 @@ use WP_Query;
  * of the post would. This is only made for a page of results, so that all other pages load nothing of it.
  */
 final class MatchingPassages {
-
-	/** So much of a text is read, in bytes of its HTML. That is a small book. */
-	private const int LONGEST_READ = 300_000;
 
 	/** So many posts are asked about at once, whether only members may read them. Few pages show more. */
 	private const int BATCH = 20;
@@ -116,7 +112,7 @@ final class MatchingPassages {
 		// Behind all others that are there by now.
 		add_filter( 'the_content', $this->remember_content, PHP_INT_MAX );
 
-		if ( is_string( $excerpt ) && trim( $excerpt ) !== '' && $this->shows_passage && ! $this->words->in( self::text( $excerpt ) ) && $this->has_words( $post ) ) {
+		if ( is_string( $excerpt ) && trim( $excerpt ) !== '' && $this->shows_passage && ! $this->words->in( PlainText::of( $excerpt ) ) && $this->has_words( $post ) ) {
 			$this->own = $excerpt;
 
 			// Now WordPress makes one, and all other plugins do what they do when a post has none.
@@ -147,7 +143,7 @@ final class MatchingPassages {
 			return $trimmed;
 		}
 
-		$text = self::text( $original );
+		$text = PlainText::of( $original );
 		// Behind an excerpt that the owner has written, WordPress puts no link, and themes that want one add it themselves.
 		$passage = $this->passage_from( $text, (int) $length, $this->own === '' ? (string) $more : '…' );
 
@@ -177,7 +173,7 @@ final class MatchingPassages {
 		}
 
 		if ( is_string( $excerpt ) ) {
-			$source      = $is_passage ? $this->source : self::text( $excerpt );
+			$source      = $is_passage ? $this->source : PlainText::of( $excerpt );
 			$excerpt     = $is_passage || ! $this->marked ? $excerpt : $this->marked->of( $excerpt );
 			$this->given = array( $excerpt, $this->shows_passage ? $source : '' );
 		}
@@ -237,7 +233,7 @@ final class MatchingPassages {
 	 * Whether it is worth it to let WordPress make an excerpt, which ends where the owner has put a "Read more".
 	 */
 	private function has_words( WP_Post $post ): bool {
-		return (bool) $this->words->in( self::text( preg_split( '/<!--more/', $post->post_content, 2 )[0] ) );
+		return (bool) $this->words->in( PlainText::of( preg_split( '/<!--more/', $post->post_content, 2 )[0] ) );
 	}
 
 	/**
@@ -265,27 +261,5 @@ final class MatchingPassages {
 
 		// What the text only writes about must not become a shortcode, as some themes run them in excerpts. A marked one doesn't.
 		return (string) preg_replace_callback( '~\[(?=/*+([^\s/\[\]<>&="\']++))~', fn ( array $found ) => shortcode_exists( $found[1] ) ? '&#91;' : '[', $html );
-	}
-
-	/**
-	 * What people read of it, with a line break wherever a paragraph, a heading, an item of a list or the like ends.
-	 */
-	private static function text( string $html ): string {
-		if ( strlen( $html ) > self::LONGEST_READ ) {
-			// Not in the middle of a word or a tag.
-			$html = substr( $html, 0, self::LONGEST_READ );
-			$html = substr( $html, 0, max( (int) strrpos( $html, ' ' ), (int) strrpos( $html, '<' ) ) );
-		}
-
-		$html = (string) preg_replace( '@<(script|style)[^>]*?>.*?</\\1>@si', '', mb_scrub( $html ) );
-		$html = strtr( InlineTags::taken_out( $html ), "\r\n\t\f\v", '     ' );
-		$text = self::decoded( wp_strip_all_tags( (string) preg_replace( '~<(?=[a-z/!?])~i', "\n<", $html ) ) );
-
-		// A text has thousands of single spaces, and they can stay.
-		return trim( (string) preg_replace( array( '/[^\S\n ][^\S\n]*+| [^\S\n]++/u', '/ ?\n[\n ]*+/' ), array( ' ', "\n" ), MarkedPage::without_marks( $text ) ) );
-	}
-
-	private static function decoded( string $html ): string {
-		return html_entity_decode( $html, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 	}
 }

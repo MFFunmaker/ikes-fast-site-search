@@ -13,7 +13,7 @@ This plugin makes an index of your site, like the one at the back of a book, and
 ## What you get
 
 - **Typos are fine.** "remingtno" finds "remington", as long as that word is somewhere on your site. A line above the results tells people which word was used: "Showing results for **remington**".
-- **People see why a page was found.** Each result shows the part of the text where their words are, with the words marked. The marks take their color from your theme. If you've written an excerpt yourself, that stays.
+- **People see why a page was found.** Each result shows the part of the text where their words are, with the words marked. The marks suit your theme, light or dark, because their gray depends on the color of your text. If you've written an excerpt yourself, that stays.
 - **The best match comes first.** A word counts for more in a title than in the text, and a rare word counts for more than a common one.
 - **People don't have to finish the word.** "remi" already finds "remington". In English, "hunting" finds "hunt" too.
 - **More of your site is searched.** That includes categories, tags, excerpts, author names and SKUs, plus any custom fields you pick.
@@ -21,6 +21,7 @@ This plugin makes an index of your site, like the one at the back of a book, and
 - **You can add synonyms.** Somebody who types "sofa" finds "couch".
 - **You can leave things out.** That can be a category, everything older than two years, a page with all the pages below it, or a single post. Visitors don't find it any more. You still do, in the admin.
 - **You decide what counts.** Move a slider and see how the results on your own site change. Your visitors don't see any of it until you save.
+- **You choose how words are marked.** That's a color, a line or just bold text, or no marks at all. The settings show it on your own results page and tell you if it's hard to read.
 - **It minds its own business.** You don't need an account, it sends nothing anywhere, and the index is in your own database. It adds no scripts to your pages. The only style it adds is a few lines for the marked words, on a page of search results that has some.
 
 If something ever goes wrong with the index, WordPress answers the searches like it did before.
@@ -64,7 +65,7 @@ Private posts, drafts and posts with a password are never in the index. Of a pos
 
 **That only works if this plugin knows your membership plugin.** It knows Members, Ultimate Member, Paid Memberships Pro, Simple Membership, WP-Members, Restrict Content (now Kadence Memberships), Groups, Paid Member Subscriptions, ProfilePress, Content Control, User Access Manager, Profile Builder, LifterLMS, s2Member, Advanced Access Manager from version 7 on, and the posts that Jetpack and Kit keep for subscribers.
 
-It does **not** know MemberPress, WooCommerce Memberships, Memberful, Restrict User Access, WP Fusion, Patreon WordPress or ContentProtector, and nobody has tried it with Restrict Content Pro. With those, anybody could find a members-only post by the words in its text. Either [say which posts are protected](docs/HOOKS.md) with a few lines of code, or don't use this plugin there.
+It does **not** know MemberPress, WooCommerce Memberships, Memberful, Restrict User Access, WP Fusion, Patreon WordPress or ContentProtector, and nobody has tried it with Restrict Content Pro. With those, anybody could find a members-only post by the words in its text. Either [say which posts are protected](docs/HOOKS.md) with a few lines of code, or don't use this plugin there. The same goes for posts that you protect with code of your own. If you only want the results to show no part of their text, choose "The excerpt your theme shows" in the settings.
 
 It also works when only a part of a page is for members: a shortcode, a block, or a box on a page made with Elementor, Beaver Builder or Page Builder by SiteOrigin. Nobody finds the page by the words in that part.
 

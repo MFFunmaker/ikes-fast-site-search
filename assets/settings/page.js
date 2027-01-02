@@ -43,6 +43,15 @@
 		isReady: () => {
 			preview?.startOver();
 			words.refresh();
+			marks.startOver();
+		},
+	} );
+	const marks = app.marks( {
+		start,
+		isReady: () => status.now().searchable,
+		changed: () => {
+			record();
+			drawBar();
 		},
 	} );
 
@@ -52,6 +61,7 @@
 		left_out_types: typeInputs().filter( ( input ) => ! input.checked ).map( ( input ) => input.value ),
 		meta_keys: fields.custom(),
 		rules: rules.read(),
+		marks: marks.read(),
 	} );
 
 	app.picker( {
@@ -115,11 +125,12 @@
 		words.write( settings.synonyms );
 		typeInputs().forEach( ( input ) => ( input.checked = ! settings.left_out_types.includes( input.value ) ) );
 		rules.write( settings.rules );
+		marks.write( settings.marks );
 		reveal( find( '[data-types-error]' ), '' );
 	};
 
 	/** Where each of the settings is on the page. */
-	const places = { weights: '[data-fields]', meta_keys: '[data-fields]', synonyms: '[data-synonyms]', left_out_types: '[data-types]', rules: '[data-rules]' };
+	const places = { weights: '[data-fields]', meta_keys: '[data-fields]', synonyms: '[data-synonyms]', left_out_types: '[data-types]', rules: '[data-rules]', marks: '[data-marks]' };
 
 	const goTo = ( place ) => {
 		if ( past[ place ] ) {
@@ -183,6 +194,7 @@
 				/* translators: %s: a kind of content, such as "Products" */
 				: sprintf( __( '%s are left out', 'ikes-fast-site-search' ), typeLabel( input ) ) ),
 			...( changedIn( now ).includes( 'rules' ) ? [ __( 'What is left out changed', 'ikes-fast-site-search' ) ] : [] ),
+			...( changedIn( now ).includes( 'marks' ) ? [ __( 'Marked words changed', 'ikes-fast-site-search' ) ] : [] ),
 		].join( comma );
 	};
 
