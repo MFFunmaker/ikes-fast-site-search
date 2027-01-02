@@ -16,7 +16,7 @@ WordPress looks through every post for the exact letters that a visitor typed. P
 
 * **The best posts come first.** Each word counts for more in a title than in a text, and for more when few posts have it.
 * **Typos are forgiven.** "remingtno" finds "remington", if your site has that word. A line above the results says which word was used: "Showing results for remington".
-* **The results show why a post was found.** Each one shows the passage where the words stand, with the words marked in a color that comes from your theme. An excerpt that you have written yourself stays if one of the words is in it.
+* **The results show why a post was found.** Each one shows the passage where the words stand, with the words marked in a color that comes from your theme. An excerpt that you have written yourself stays, and the words are marked there too. So they are in a theme that shows whole texts.
 * **Other forms of a word are found**, in English: "hunting" also finds "hunt".
 * **The last word may be unfinished**, so "remi" finds "remington".
 * **More is searched:** categories, tags and other public taxonomies, excerpts, authors' names and product codes (SKUs), besides titles and texts.
@@ -155,7 +155,9 @@ This removes it, and typos are still corrected:
 
 Then none of them is in the text that is shown there. The post may have been found by its title, by a category or by a custom field, and then you see the excerpt that your theme always shows. Words in synced patterns, shortcodes and blocks of other plugins are found too, and so are those behind "Read more", but WordPress leaves all of these out of excerpts.
 
-Some themes show the whole text of each result, or none at all. Those stay as they are. Nothing is marked in results that WordPress finds itself, such as those for a "quoted phrase", and in lists that another plugin makes.
+A post with a part that may be hidden from some people, such as a group of blocks for members, shows the excerpt that your theme always shows, too. So does a post whose layout comes from blocks of another plugin, such as the rows of Kadence Blocks, because that plugin may hide each of them.
+
+Some themes show the whole text of each result, as WordPress's own Twenty Twenty-Five does. The words are marked there, but not in forms, buttons and code. If your theme shows only titles, nothing changes. Nothing is marked in results that WordPress finds itself, such as those for a "quoted phrase", and in lists that another plugin makes.
 
 = Is the text of synced patterns, tables and shortcodes found? =
 
@@ -177,7 +179,7 @@ Visitors don't find these in any search that WordPress or this plugin answers. W
 
 = Can a search give away what only members may read? =
 
-Not with these plugins: Members, Ultimate Member, Paid Memberships Pro, Simple Membership, WP-Members, Restrict Content (now Kadence Memberships), Groups, Paid Member Subscriptions, ProfilePress, Content Control and User Access Manager. The results show no passage of such a post, only what your theme shows anyway. When you protect a post or open it again, the index follows soon, also when you do that for a whole category. It has to read these posts again first, in the background. For thousands of posts that takes minutes, and until then a search still finds the words of their texts.
+Not with these plugins: Members, Ultimate Member, Paid Memberships Pro, Simple Membership, WP-Members, Restrict Content (now Kadence Memberships), Groups, Paid Member Subscriptions, ProfilePress, Content Control and User Access Manager. The results show no passage of such a post, only what your theme shows anyway. The same goes for a post of which only a part is for members, if that part is a group of blocks, columns or a list. When you protect a post or open it again, the index follows soon, also when you do that for a whole category. It has to read these posts again first, in the background. For thousands of posts that takes minutes, and until then a search still finds the words of their texts.
 
 WordPress itself answers some searches, such as those with "quotes", and all of them until the first index is ready. With one of these plugins it then only looks at the titles of the posts for members. Of a kind of content that is not in the index nobody has asked which posts are for members, so there it only looks at titles too. Before the first index is ready, that is so for every post.
 

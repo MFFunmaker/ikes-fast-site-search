@@ -13,7 +13,7 @@ This plugin makes an index of your site, like the one at the back of a book, and
 ## What you get
 
 - **Typos are fine.** "remingtno" finds "remington", as long as that word is somewhere on your site. A line above the results tells people which word was used: "Showing results for **remington**".
-- **People see why a page was found.** Each result shows the part of the text where their words are, with the words marked. The marks take their color from your theme. If you've written an excerpt yourself and one of the words is in it, that stays.
+- **People see why a page was found.** Each result shows the part of the text where their words are, with the words marked. The marks take their color from your theme. If you've written an excerpt yourself, that stays.
 - **The best match comes first.** A word counts for more in a title than in the text, and a rare word counts for more than a common one.
 - **People don't have to finish the word.** "remi" already finds "remington". In English, "hunting" finds "hunt" too.
 - **More of your site is searched.** That includes categories, tags, excerpts, author names and SKUs, plus any custom fields you pick.
@@ -54,7 +54,7 @@ Both are good plugins, and there's no speed test against them here. Try this one
 
 - WordPress still answers searches for a "quoted phrase" or with an -excluded word, and the searches in your admin. Those results look like they did before, without marked words.
 - It doesn't search PDFs or comments.
-- It marks words in the excerpts that your theme shows in the results. It doesn't mark them in titles, or on the page that somebody opens from there.
+- It marks words in the excerpts or whole texts that your theme shows in the results. It doesn't mark them in titles, or on the page that somebody opens from there.
 - It has no search statistics, and no results that show up while somebody types.
 - It works in every language, but it only knows the other forms of a word in English.
 

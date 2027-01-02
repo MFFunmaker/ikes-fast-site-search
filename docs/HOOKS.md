@@ -128,15 +128,22 @@ in `$query->posts` before you ask. When a query gives more than 100 posts at onc
 ## Passages and marked words
 
 On a page of results, `get_the_excerpt()` and the block "Excerpt" give the passage where the searched words stand. A theme need not do
-anything for that. An excerpt that somebody has written stays if it has one of the words.
+anything for that. An excerpt that somebody has written stays.
 
 ```php
-// Written excerpts always stay. The second argument is the WP_Post.
-add_filter( 'ikes_fast_site_search_shows_passage', fn ( $shows, $post ) => $shows && $post->post_excerpt === '', 10, 2 );
+// Recipes show what somebody has written about them, or their first lines. The second argument is the WP_Post.
+add_filter( 'ikes_fast_site_search_shows_passage', fn ( $shows, $post ) => $shows && $post->post_type !== 'recipe', 10, 2 );
 ```
 
-The words are marked in both. In the finished page a marked word is `<mark class="ikes-fast-site-search-mark">`, and its look comes from
-`<style id="ikes-fast-site-search-marks">` in the head. Until then two invisible characters stand around it, U+2063 and U+2064. So
-somebody who keeps an excerpt for other pages has to take them out, or had better not keep one that was made on a page of results.
+The first argument is what the owner has chosen: yes for posts without a written excerpt, for all posts or for none. Say yes for one with
+a written excerpt, and it shows a passage if the excerpt has none of the words.
 
-Of posts that only members may read there is no passage. The filter `ikes_fast_site_search_members_only`, above, says which these are.
+The words are marked in both, and in the whole text if the theme shows that with `the_content()` or the block "Content". In the finished
+page a marked word is `<mark class="ikes-fast-site-search-mark">`, and its look comes from `<style id="ikes-fast-site-search-marks">` in
+the head. Until then two invisible characters stand around it, others on each page, out of U+E01F0 to U+E0FFF. So somebody who keeps an
+excerpt for other pages has to take them out, or had better not keep one that was made on a page of results. Where no finished page can be
+changed, as in a feed or an answer in JSON, there are none.
+
+There is no passage of posts that only members may read, whatever the filter says. `ikes_fast_site_search_members_only`, above, says which
+these are. Neither is there one of a post with a group, columns or the like that may be hidden from some people. A plugin that hides
+blocks is noticed if it does so with WordPress's filters for blocks, such as `render_block`.

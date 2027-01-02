@@ -644,7 +644,7 @@ Nobody has to do anything for it, so it must find its place above the results by
 |---|---|
 | Blocks | Before the list of posts or products whose query is that of the page, and as wide. If the list goes from one edge of the window to the other, before the block around it, where the theme keeps texts away from the edges. |
 | A classic theme | When the loop of the page begins (`loop_start`). Not in the head of the page, where some plugins read the posts. |
-| The same, with the loop in a `<ul>` or `<ol>` | Only list items may stand in there, so it is moved before the list in the finished page. WordPress lets plugins do that from 6.9 on, and then holds back this page until it is finished. Before 6.9 the paragraph is the first thing in the list. |
+| The same, with the loop in a `<ul>` or `<ol>` | Only list items may stand in there, so it is moved before the list in the finished page, which is held back until then, as for [the marks](#the-passage-with-the-words-in-each-result). |
 | A template without a head | Nowhere. It answers a script, mostly in JSON, and the paragraph would break that. |
 | A theme that makes the results first and the head afterwards, as with Blade | When the loop begins. What is made before the head is held back in an output buffer there, and that tells it from the JSON. |
 | Astra, Blocksy, Neve | At an action of the theme above its grid. In the loop it would become one of the posts in the grid. |
@@ -680,11 +680,23 @@ before all others:
   was tried with all eleven, and with WP-Members and Paid Memberships Pro that moment would have shown the text.
 - **No passage at all next to a membership plugin that nobody can ask,** such as s2Member, until somebody answers
   `ikes_fast_site_search_members_only`. The same when asking ends with an error.
+- **No passage of a post that has a part which may be hidden from some people.** For an excerpt WordPress takes what stands in a group, in
+  columns, in a list and in the rows of some plugins, and never asks the group itself whether it is shown. So with a passage from any
+  place, a search for "garden gate" showed a sentence for members out of a hidden group, with Block Visibility, Paid Memberships
+  Pro, Ultimate Member, Members and Kadence Blocks, and on WordPress 6.9 with its own "Hide". The Indexing context is asked for each
+  post (`IndexingModule::may_hide_parts_of()`), and `HiddenBlocks` decides by the same rules as what the index takes at
+  first after a save. A block with others in it counts as one that may hide them if it has the setting `blockVisibility` or `bindings`, if
+  a plugin makes it each time it is shown, or if there is a plugin that can hide any block and the block has a setting that
+  isn't known to be harmless. The blocks are read only where one of these can be. It is careful: a post in
+  a row of Kadence Blocks always shows its first words, also if the row is for everybody.
 - **WordPress leaves out of an excerpt** what stands in shortcodes, synced patterns and blocks of other plugins, and behind "Read more". A
   word that is only there shows the theme's excerpt. It could be got, but a plugin may protect just that part on the page of the post.
 
-**An excerpt that the owner has written** stays if one of the words is in it. Otherwise WordPress makes one as if there were none, if
-the text has a word at all, and the passage is cut from that. If there is none in what this visitor may read, the owner's stays.
+**An excerpt that the owner has written** stays, and the words in it are marked. It may be all of a text that people should see in a list.
+The setting `passage` of the option below changes that, also when marks are off. With "always", an excerpt without any of the words
+makes room: WordPress makes one as if there were none, if the text has a word at all, and the passage is cut from that. If there
+is none in what this visitor may read, the owner's stays. With "never", each result shows what the theme would show without this
+plugin. No setting and no filter shows a passage against the rules above.
 
 **Which words.** Those that the search has looked for (`Ranking::patterns()`): other forms, synonyms, the right spelling, and all that go
 on where the last one ends. Words that a post can do without, such as "the", are not among them. They are kept in the object cache
@@ -697,10 +709,28 @@ It begins with a sentence if one begins there, or with "…" and a few words. In
 after each character, and counts characters where WordPress does. It never ends in the middle of a marked word.
 
 **How marks get through a theme.** Many themes take all tags out of an excerpt or show them as text. So until the page is finished, two
-characters that nobody sees stand around each word (U+2063 and U+2064, taken out of the text before). `MarkedPage` then makes `<mark>`
-of them. WordPress lets plugins change the finished page from 6.9 on (`wp_template_enhancement_output_buffer`), and before that it is
-a buffer of our own. What a theme has put into an attribute, a script, a title, a text field or an address only loses them, and so
-does half of one that is left when a theme cuts after so many bytes. A template that answers a script gets plain text.
+characters that nobody sees stand around each word. `MarkedPage` then makes `<mark>` of them. What a theme has put into an attribute, a
+script, a title, a text field or an address only loses them, and so does half of one that is left when a theme cuts after so many
+bytes. Without the marks the page is to the last byte what it would be otherwise. A template that answers a script gets plain text.
+
+- **Nobody can know the characters.** Each page gets two others, out of 3,600 for which Unicode has no meaning (U+E01F0 to U+E0FFF).
+  With the same two each time, somebody could write them into the address of a search and have them taken out of the page.
+- **They are taken out of JSON with exactly their own backslashes.** In JSON one of them is `\udb40\uddf0`, and in JSON inside of JSON
+  `\\udb40\\uddf0`. One backslash too few leaves another behind, and that takes away the meaning of the quote that comes next: then a
+  script stops, or goes on with what a stranger has typed. What stands before the second half tells how many belong to the first. So
+  also somebody who guesses them can only have pairs of backslashes taken away. `MarkedPageTest` writes 280 odd texts in 30 ways that
+  themes have, and compares each byte.
+- **The page is held back in a buffer of our own** (`RunningTemplate`), only when there is a result. WordPress 6.9 and newer have one
+  too, but any plugin can turn that off for all pages, as Elementor does. Ours is inside of it, so whoever changes the page there gets
+  a finished one. If a theme ends it early, no characters are put in from then on.
+
+**In HTML that stays as it is** (`MarkedHtml`), each word is marked where it stands, and no other byte changes. That is a written excerpt,
+and the whole text where a theme shows that and no excerpt, as Twenty Twenty-Five does. Nobody sees more of it than without marks.
+Only what people read is marked: not comments, tags and attributes, scripts, styles, forms, buttons, `<pre>` (some scripts make
+diagrams of it), drawings and formulas, what is only there for old browsers, shortcodes that a theme runs later, and `{{ … }}`, which
+Vue and others compute. Tags and comments end where they end for a browser. In two million pieces of random broken HTML its parser
+saw the same as before, but for text that stands in a table and in no cell, or an attribute with the end of a drawing in it. A word that is
+partly bold gets a mark for each part. A text of more than 300 KB stays without marks.
 
 **The color comes from the theme's text** (`MarkStyle`), because nobody has looked at the page before. Behind the word is the color of
 the text itself, so thin that the word can still be read: 18 % for nearly black or nearly white text, and less the nearer that is to
@@ -712,12 +742,12 @@ in its dark style "Midnight" 5.6 (6.7), a shop of our own 9.7 (14.0) and dark 8.
 of them. With forced colors a mark has the colors that the visitor has chosen.
 
 The option `ikes_fast_site_search_marks` has `on`, `look` ("color", "line" or "bold") and `color` ("auto" or a color such as "#ffd54f"),
-and what was measured in the theme: `text`, the color of the word on that, and `share`, how strong the automatic color is. What is
-missing there is as it was after installing. Without marks the passage stays. The style is in the head of a page on which something
-is marked, and nowhere else.
+and what was measured in the theme: `text`, the color of the word on that, and `share`, how strong the automatic color is. Besides these
+it has `passage` ("automatic", "always" or "never"), which counts without marks too. What is missing there or can't be read is as it was
+after installing. Without marks the passage stays. The style is in the head of a page on which something is marked, and nowhere else.
 
 **Only the page's own list.** Feeds, the REST API, the head of the page, other lists of posts and results from WordPress or another
-plugin stay as they are. So do themes that show whole texts or none at all.
+plugin stay as they are. So do themes that show neither an excerpt nor the text.
 
 **What it costs,** on a page of ten results with Twenty Twenty-One, measured on 2027-01-02 with both versions in turns:
 
@@ -731,7 +761,12 @@ plugin stay as they are. So do themes that show whole texts or none at all.
 | 5,000 words each, with written excerpts that don't | 26.4 ms | 77.3 ms | 50.8 ms |
 
 In the last one WordPress makes ten excerpts that it didn't have to make before, and `the_content` takes 37 ms for these long texts. As
-many posts without written excerpts cost the same with WordPress alone. The search itself takes as long as before (2.2 ms).
+many posts without written excerpts cost the same with WordPress alone. This row and the fourth are only for the setting "always" now. The
+search itself takes as long as before (2.2 ms).
+
+Ten whole texts of 5,000 words, measured on the same day in another set-up, without marks and with them in turns: 43.0 and 51.4 ms in a small
+classic theme, 72.4 and 83.0 ms in Twenty Twenty-Five. Most of that is the search for the words. Whether a part may be hidden takes .6 ms
+for ten posts of 26 KB, and about 3 ms where a plugin can hide blocks.
 
 A page without a search and one that finds nothing load no file of this and ask the database nothing more, and neither does a page
 of results. With a membership plugin come its own answers for these posts: .3 to 6 ms for ten protected ones, with the seven
