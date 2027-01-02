@@ -4,6 +4,8 @@
  * Where the words of a search stand in a text, and which piece of it shows that best.
  */
 
+use IkesFastSiteSearch\Language\Domain\AccentFolder;
+use IkesFastSiteSearch\Language\Domain\Tokenizer;
 use IkesFastSiteSearch\Searching\Application\SearchPosts;
 use IkesFastSiteSearch\Searching\Domain\Breadth;
 use IkesFastSiteSearch\Searching\Domain\Engine;
@@ -43,7 +45,7 @@ function shown( ?Passage $passage ): string {
  * A text with all words in brackets that this search would mark there.
  */
 function marked_in( string $text, string $search, array $synonyms = array(), string $locale = 'en_US' ): string {
-	$words = new SearchedWords( patterns( $search, array( $text ), $synonyms, locale: $locale ), analysis( $locale )->tokenizer );
+	$words = new SearchedWords( patterns( $search, array( $text ), $synonyms, locale: $locale ), analysis( $locale )->tokenizer, $search );
 
 	return shown( Passage::of( $text, $words->in( $text ), 0, strlen( $text ) ) );
 }
@@ -53,8 +55,8 @@ function marked_in( string $text, string $search, array $synonyms = array(), str
  *
  * @param list<string> $words
  */
-function passage( string $text, array $words, int $length, bool $in_characters = false ): ?Passage {
-	return ( new PassageFinder( new SearchedWords( array_map( fn ( string $word ) => array( $word ), $words ), analysis()->tokenizer ), $length, $in_characters ) )->in( $text );
+function passage( string $text, array $words, int $length, bool $in_characters = false, string $search = '' ): ?Passage {
+	return ( new PassageFinder( new SearchedWords( array_map( fn ( string $word ) => array( $word ), $words ), analysis()->tokenizer, $search ), $length, $in_characters ) )->in( $text );
 }
 
 it( 'finds in a text what the index finds there, and nothing else', function () {
@@ -78,7 +80,10 @@ it( 'finds in a text what the index finds there, and nothing else', function () 
 
 	foreach ( $texts as $text => $terms ) {
 		foreach ( $terms as $term => $count ) {
-			expect( ( new SearchedWords( array( array( (string) $term ) ), $tokenizer ) )->in( (string) $text ) )->not->toBe( array(), "\"$term\" in \"$text\"" );
+			$words = new SearchedWords( array( array( (string) $term ) ), $tokenizer );
+			expect( $words->in( (string) $text ) )->not->toBe( array(), "\"$term\" in \"$text\"" )
+				// A piece of a long text is only read when this says so.
+				->and( $words->may_be_in( (string) $text ) )->toBe( 1, "\"$term\" may be in \"$text\"" );
 		}
 
 		// What is in the texts before is often nearly in this one.
@@ -140,12 +145,30 @@ it( 'marks the words that a post was found by', function ( string $text, string 
 	'words without a space between them'         => array( 'red,oak/elm.pine', 'oak pine', 'red,[oak]/elm.[pine]' ),
 	'Greek, with the other s at its end'         => array( 'Ο ΟΔΟΣ και ο οδός.', 'οδοσ', 'Ο [ΟΔΟΣ] και ο [οδός].', array(), 'el' ),
 	'Arabic with its vowel signs'                => array( 'هذا كِتَاب.', 'كتاب', 'هذا [كِتَاب].', array(), 'ar' ),
-	'Japanese'                                   => array( '東京都と京都', '東京都', '[東京都]と[京都]' ),
+	'two words with such a sign between them'    => array( 'Oak×pine.', 'pine', 'Oak×[pine].' ),
+	'Japanese'                                   => array( '東京都と京都', '東京都', '[東京都]と京都' ),
+	'Japanese, the words of it where they are apart' => array( '大学の学生', '大学生', '[大学]の[学生]' ),
 	'a single character'                         => array( '東京都と都市', '都', '東京[都]と[都]市' ),
 	'Japanese behind Latin letters'              => array( '新しいTシャツです', 'tシャツ', '新しい[Tシャツ]です' ),
 	'Chinese'                                    => array( '我喜欢北京的秋天', '北京', '我喜欢[北京]的秋天' ),
 	'Thai, and no letter without its signs'      => array( 'กินดี กินี', 'กิน', '[กิน]ดี กินี' ),
+	// Both halves of "กาแฟ", coffee, are the beginning of other words: "แฟน", a friend, and "การ", which is nearly everywhere.
+	'Thai, and no other word with a part of it'  => array( 'แฟนของฉันชอบกาแฟ การเดินทางไปร้านกาแฟ อากาศดี', 'กาแฟ', 'แฟนของฉันชอบ[กาแฟ] การเดินทางไปร้าน[กาแฟ] อากาศดี' ),
+	'Thai, each of two words by itself'          => array( 'ป่าใหญ่ในเชียงใหม่ มีร้านกาแฟ การเดินทาง', 'ป่าใหญ่ กาแฟ', '[ป่าใหญ่]ในเชียงใหม่ มีร้าน[กาแฟ] การเดินทาง' ),
+	'Thai, a part of it where it is nowhere as a whole' => array( 'แฟนชอบอากาศ', 'กาแฟ', '[แฟ]นชอบอา[กา]ศ' ),
 	'nothing that no post was found by'          => array( 'An oak table.', 'elephant', 'An oak table.' ),
+) );
+
+it( 'finds a size also where WordPress has made another sign of its "x"', function ( string $term, string $text, string $shown ) {
+	$words = new SearchedWords( array( array( $term ) ), analysis()->tokenizer );
+
+	expect( shown( Passage::of( $text, $words->in( $text ), 0, strlen( $text ) ) ) )->toBe( $shown )
+		->and( shown( ( new PassageFinder( $words, 55 ) )->in( $text ) ) )->toBe( $shown );
+} )->with( array(
+	array( '2x4', 'A 2×4, 2x4, 2 × 4, and 12×40.', 'A [2×4], [2x4], 2 × 4, and 12×40.' ),
+	array( '7.62x39', 'In 7.62×39 and 9x19mm.', 'In [7.62×39] and 9x19mm.' ),
+	array( '12x*', 'Tires 12×70, and 12 of 70.', 'Tires [12×70], and 12 of 70.' ),
+	array( '4', 'A 2×4.', 'A 2×[4].' ),
 ) );
 
 it( 'marks none of the words that a post can do without', function () {
@@ -184,7 +207,20 @@ it( 'shows the sentence with the word, and as much as there is room for', functi
 	'both words, near to each other'        => array( array( 'cabinet', 'oak' ), 12, 'his old [cabinet] was of [oak] too. Then there is more text', true ),
 	'the rare one when both do not fit'     => array( array( 'mill', 'oak' ), 9, 'a [mill] near us. We dry it for a', true ),
 	'more before it at the end of the text' => array( array( 'end' ), 20, 'hardly anybody reads, and one more word at the [end].', true ),
+	'but there no more than anywhere else'  => array( array( 'end' ), 55, 'other things that hardly anybody reads, and one more word at the [end].', true ),
+	'the nearest sentence, also near the end' => array( array( 'hurry' ), 60, 'Nobody has to [hurry]. Dr. Smith said that his old cabinet was of oak too. Then there is more text about other things that hardly anybody reads, and one more word at the end.', false ),
 ) );
+
+it( 'shows all of a text that fits, wherever the word stands', function () {
+	$text = 'We left the house at six in the morning and walked along the river for three hours before anybody said that they were hungry, so we sat down on a log and ate bread with a budgerigar.';
+
+	expect( passage( $text, array( 'budgerigar' ), 55 )->text() )->toBe( $text )
+		->and( passage( $text, array( 'budgerigar' ), str_word_count( $text ) )->text() )->toBe( $text )
+		->and( passage( $text, array( 'budgerigar' ), str_word_count( $text ) - 1 )->text() )->toBe( 'so we sat down on a log and ate bread with a budgerigar.' )
+		->and( passage( $text, array( 'budgerigar' ), mb_strlen( $text ), true )->text() )->toBe( $text )
+		// Some themes want the whole text, and ask for as much as there can be.
+		->and( passage( A_LONG_TEXT, array( 'end' ), PHP_INT_MAX )->text() )->toBe( A_LONG_TEXT );
+} );
 
 it( 'has nothing to show when no word is there', function () {
 	expect( passage( A_LONG_TEXT, array( 'elephant' ), 20 ) )->toBeNull()
@@ -240,6 +276,54 @@ it( 'never ends in the middle of a marked word', function () {
 	expect( shown( $passage ) )->toBe( '私は昨日、[東京都]に行きました。' );
 } );
 
+it( 'never begins in the middle of a marked word', function () {
+	// "บริการ" and "เดินเล่น" don't both fit, and there would be room for half of the first one.
+	$passage = passage( 'เรามีบริการเดินเล่นทุกวัน และร้านอาหารใหม่', array( 'เดิ', 'นเ', 'ล่น', 'บริ', 'กา', 'าร' ), 8, search: 'บริการ เดินเล่น' );
+
+	expect( shown( $passage ) )->toStartWith( '[เดินเล่น]ทุก' );
+} );
+
+it( 'finds two words next to each other wherever they stand, and not only one of them before', function ( array $words ) {
+	foreach ( range( 1, 400 ) as $i ) {
+		$text = 'A red door. ' . str_repeat( 'so ', $i ) . 'A red oak. ' . str_repeat( 'on and ', 200 );
+		expect( shown( passage( $text, $words, 8 ) ) )->toBe( 'A [red] [oak]. on and on and on', "behind $i words" );
+	}
+} )->with( array(
+	'the rare one comes second' => array( array( 'oak', 'red' ) ),
+	'the rare one comes first'  => array( array( 'red', 'oak' ) ),
+) );
+
+it( 'reads no more where nothing better can come', function ( array $words, int $looks ) {
+	$accents = new class() implements AccentFolder {
+		public int $looks = 0;
+
+		public function fold( string $text ): string {
+			++$this->looks;
+			return $text;
+		}
+	};
+
+	( new PassageFinder( new SearchedWords( array_map( fn ( string $word ) => array( $word ), $words ), new Tokenizer( $accents ) ), 12 ) )->in( str_repeat( 'Un café. ', 1000 ) );
+
+	expect( $accents->looks )->toBe( $looks );
+} )->with( array(
+	// A quick look at the first piece, and one at its words.
+	'behind the only word'             => array( array( 'café' ), 2 ),
+	// A quick look at each of the seventeen pieces, and one at the words of the first.
+	'when one of two words is nowhere' => array( array( 'chêne', 'café' ), 18 ),
+) );
+
+it( 'reads a long list only until it knows the best passage', function ( string $text, array $words, string $begins, int $most ) {
+	$began = hrtime( true );
+	$shown = shown( passage( $text, $words, 12 ) );
+
+	expect( ( hrtime( true ) - $began ) / 1e6 )->toBeLessThan( $most )
+		->and( $shown )->toContain( $begins );
+} )->with( array(
+	'of product numbers'         => array( implode( ' ', array_map( fn ( int $i ) => sprintf( 'QZ-%05d-%s', $i, chr( 65 + $i % 26 ) ), range( 1, 20000 ) ) ), array( 'qz' ), '[QZ]-00001-B', 150 ),
+	'of numbers without a space' => array( implode( ';', array_map( fn ( int $i ) => $i * 7 % 10, range( 1, 50000 ) ) ) . ' pine', array( 'pine', '1' ), '[pine]', 400 ),
+) );
+
 it( 'finds its words in no time, also in a book', function () {
 	$book  = str_repeat( A_LONG_TEXT . ' ', 400 ) . 'The last word is rhubarb.';
 	$began = hrtime( true );
@@ -272,6 +356,35 @@ it( 'takes what was measured in the theme, and the theme\'s color for everything
 		->and( ( new Marks( share: 400 ) )->share )->toBe( 100 );
 } );
 
+it( 'keeps a marked word easy to read, whatever color its text has, and whatever the theme has behind it', function () {
+	preg_match( '~fill-color:color\(from currentcolor xyz-d65 calc\(x\*(.+?)\) calc\(y.+?/1\);background:color\(from currentcolor xyz-d65 calc\(\.9505\*(.+?)\) max.+?/1\);~', MarkStyle::css( new Marks() ), $found );
+
+	// What a browser does with them: "y" is how light the color is. There is nothing in it but numbers, min() and max().
+	$formula = fn ( string $css ): Closure => eval( 'return fn ( float $y ): float => ' . str_replace( 'y', '$y', $css ) . ';' );
+	$kept    = $formula( $found[1] );
+	$gray    = $formula( $found[2] );
+	$light   = fn ( int $part ): float => $part <= 10 ? $part / 255 / 12.92 : ( ( $part / 255 + .055 ) / 1.055 ) ** 2.4;
+	$part    = fn ( float $light ): int => (int) round( 255 * ( $light <= .0031308 ? 12.92 * $light : 1.055 * $light ** ( 1 / 2.4 ) - .055 ) );
+	$all     = fn ( array $parts ): float => .2126 * $light( $parts[0] ) + .7152 * $light( $parts[1] ) + .0722 * $light( $parts[2] );
+	$colors  = array( array( 1, 1, 1 ) );
+
+	foreach ( range( 0, 255, 15 ) as $red ) {
+		foreach ( range( 0, 255, 15 ) as $green ) {
+			array_push( $colors, ...array_map( fn ( int $blue ) => array( $red, $green, $blue ), range( 15, 255, 15 ) ) );
+		}
+	}
+
+	foreach ( $colors as $color ) {
+		$y    = $all( $color );
+		$word = $all( array_map( fn ( int $of ) => $part( $light( $of ) * $kept( $y ) ), $color ) );
+		$back = $light( $part( $gray( $y ) ) );
+
+		expect( ( max( $word, $back ) + .05 ) / ( min( $word, $back ) + .05 ) )->toBeGreaterThan( 4.5, implode( ',', $color ) )
+			// A calm gray: never as light as white paper, and never black.
+			->and( $back )->toBeLessThan( .7 )->toBeGreaterThan( .01 );
+	}
+} );
+
 it( 'makes the style for each look', function ( Marks $marks, string $has, string $has_not ) {
 	$css = MarkStyle::css( $marks );
 
@@ -283,6 +396,7 @@ it( 'makes the style for each look', function ( Marks $marks, string $has, strin
 		->and( strlen( $css ) )->toBeLessThan( 1000 );
 } )->with( array(
 	'the color of the theme'         => array( new Marks(), 'from currentcolor', 'color-mix' ),
+	'which Chromium misses there when it changes' => array( new Marks(), '-webkit-text-fill-color:color(from currentcolor', ';color:color(' ),
 	'the same, as strong as it was measured' => array( new Marks( share: 14 ), 'color-mix(in srgb,currentcolor 14%,transparent)', 'from currentcolor' ),
 	'a color of the owner'           => array( new Marks( color: '#ffd54f' ), 'color:#000000;background:#ffd54f', 'currentcolor' ),
 	'a line'                         => array( new Marks( look: MarkLook::LINE, color: '#ffd54f' ), 'text-decoration-color:#ffd54f', 'background:#ffd54f' ),

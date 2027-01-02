@@ -96,6 +96,41 @@ it( 'marks what the post was found by', function ( string $search, string $text,
 	'two cells of a table' => array( 'oak pine', '<table><tr><td>Oak</td><td>Pine</td></tr></table>', '[Oak] [Pine]' ),
 ) );
 
+it( 'shows and marks a size, of whose "x" WordPress makes another sign', function ( string $search, string $text, string $shown ) {
+	a_post( 'Result', str_repeat( FILLER, 9 ) . $text );
+
+	expect( excerpt( $search ) )->toContain( $shown );
+} )->with( array(
+	'lumber'            => array( '2x4', 'We have 2x4 and 12x40.', 'We have [2×4] and 12×40.' ),
+	'with another word' => array( '2x4 lumber', 'We have 2x4 lumber.', 'We have [2×4] [lumber].' ),
+	'a caliber'         => array( '7.62x39', 'Brass for 7.62x39 and 9x19mm.', 'Brass for [7.62×39] and 9x19mm.' ),
+	'tires'             => array( '12x70', 'Tires of 12x70.', 'Tires of [12×70].' ),
+) );
+
+it( 'marks in Thai the word that was typed, and no others with a part of it', function ( array $more, string $distinct ) {
+	a_post( 'Result', 'แฟนของฉันชอบการเดินทาง และดื่มกาแฟทุกวัน อากาศดีมาก' );
+
+	with_filter(
+		'posts_distinct',
+		fn () => $distinct,
+		fn () => expect( excerpt( 'กาแฟ', null, $more ) )->toBe( 'แฟนของฉันชอบการเดินทาง และดื่ม[กาแฟ]ทุกวัน อากาศดีมาก' )
+	);
+} )->with( array(
+	'the best first'                   => array( array(), '' ),
+	'in a statement of another plugin' => array( array( 'orderby' => 'date' ), 'DISTINCT' ),
+) );
+
+it( 'begins in a table with what a row is called, and not with its value', function ( string $html, string $begins ) {
+	a_post( 'Result', str_repeat( FILLER, 3 ) . $html . str_repeat( FILLER, 9 ) );
+
+	expect( excerpt( 'merino' ) )->toStartWith( $begins );
+} )->with( array(
+	'two cells'                 => array( '<table><tr><td>Brand</td><td>Ours</td></tr><tr><td>Material</td><td>Merino wool</td></tr><tr><td>Care</td><td>By hand</td></tr></table>', 'Material [Merino] wool Care By hand Boards' ),
+	'with paragraphs, as in WooCommerce' => array( "<table><tr>\n<th scope=\"row\">Brand</th>\n<td><p>Ours</p>\n</td></tr><tr>\n<th scope=\"row\">Material</th>\n<td class=\"value\"><p>Merino wool</p>\n<p>Or silk</p></td></tr></table>", 'Material [Merino] wool Or silk Boards' ),
+	'a term and what it means'  => array( '<dl><dt>Brand</dt><dd>Ours</dd><dt>Material</dt><dd>Merino wool</dd><dt>Care</dt><dd>By hand</dd></dl>', 'Material [Merino] wool Care By hand Boards' ),
+	'an item of a list'         => array( '<ul><li>Our brand</li><li>Merino wool</li><li>By hand</li></ul>', '[Merino] wool By hand Boards' ),
+) );
+
 it( 'begins with a sentence, and says with the theme\'s own sign that there is more', function () {
 	a_post( 'Kitchen', FILLER . FILLER . 'The cabinets are made of oak. ' . str_repeat( FILLER, 9 ) );
 
@@ -286,7 +321,7 @@ it( 'shows no passage at all next to a membership plugin that nobody can ask', f
 		function () use ( $has_passage ) {
 			$shown = excerpts( 'zanzibar' );
 			expect( str_contains( $shown['Handbook'], 'The door code is [zanzibar].' ) )->toBe( $has_passage )
-				->and( $shown['Handbook'] )->toStartWith( $has_passage ? 'Boards' : 'Hints for everybody.' )
+				->and( $shown['Handbook'] )->toStartWith( $has_passage ? '…a year' : 'Hints for everybody.' )
 				->and( $shown['Zanzibar'] )->toStartWith( '[Zanzibar] is an island.' );
 
 			// As soon as somebody says which posts these are, the others get their passage.
