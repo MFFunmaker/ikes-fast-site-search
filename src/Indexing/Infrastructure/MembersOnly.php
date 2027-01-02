@@ -144,7 +144,7 @@ final readonly class MembersOnly {
 		$cookies     = $_COOKIE;
 		$request     = $_REQUEST; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Temporarily saved and cleared to evaluate anonymous visibility.
 		$has_header  = array_key_exists( 'HTTP_COOKIE', $_SERVER );
-		$http_cookie = $has_header ? $_SERVER['HTTP_COOKIE'] : null;
+		$http_cookie = $has_header ? $_SERVER['HTTP_COOKIE'] : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Only kept, to be put back as it was.
 		$running     = $GLOBALS['wp_current_filter'];
 		$query       = new WP_Query();
 		$page        = self::show_page( $query, $query, null );

@@ -24,6 +24,8 @@ final class MarkedPage {
 	/** Where no tag may stand. */
 	private const string NO_TAGS = 'script|style|title|textarea|select|svg|math|iframe|noembed|noframes|xmp';
 
+	private readonly int $number;
+
 	private readonly string $begin;
 
 	private readonly string $end;
@@ -36,9 +38,9 @@ final class MarkedPage {
 
 	public function __construct( private readonly Marks $marks ) {
 		// An even number, so that both begin with the same three bytes.
-		$number      = 2 * random_int( intdiv( self::FIRST, 2 ), intdiv( self::LAST, 2 ) );
-		$this->begin = mb_chr( $number, 'UTF-8' );
-		$this->end   = mb_chr( $number + 1, 'UTF-8' );
+		$this->number = 2 * random_int( intdiv( self::FIRST, 2 ), intdiv( self::LAST, 2 ) );
+		$this->begin  = self::sign( $this->number );
+		$this->end    = self::sign( $this->number + 1 );
 	}
 
 	public function boot( RunningTemplate $template ): void {
@@ -126,19 +128,27 @@ final class MarkedPage {
 	 * the theme would have written without it.
 	 */
 	private function without_rest( string $page ): string {
-		return preg_replace( '~' . self::written( $this->begin ) . '|' . self::written( $this->end ) . '|' . $this->half() . '~i', '', $page )
+		return preg_replace( '~' . self::written( $this->number ) . '|' . self::written( $this->number + 1 ) . '|' . $this->half() . '~i', '', $page )
 			?? str_replace( array( $this->begin, $this->end ), '', $page );
+	}
+
+	/**
+	 * Without mb_chr(), which Plugin Check takes for a function of WordPress 7.1.
+	 */
+	private static function sign( int $number ): string {
+		return mb_convert_encoding( pack( 'N', $number ), 'UTF-8', 'UTF-32BE' );
 	}
 
 	/**
 	 * @return string A pattern for one of them as it is, in JSON, in an address and as HTML.
 	 */
-	private static function written( string $sign ): string {
+	private static function written( int $number ): string {
+		$sign  = self::sign( $number );
 		$bytes = str_split( strtoupper( bin2hex( $sign ) ), 2 );
 		// JSON has two for it: "\udb40\uddf0".
 		[ , $first, $second ] = explode( '\\', trim( (string) wp_json_encode( $sign ), '"' ) );
 		// An address in another one has "%25" for each "%".
-		$written = $sign . '|(%(?:25)*+)' . implode( '\g{-1}', $bytes ) . sprintf( '|&(?:amp;)*+#(?:%1$d|x0*+%1$x);', mb_ord( $sign, 'UTF-8' ) );
+		$written = $sign . '|(%(?:25)*+)' . implode( '\g{-1}', $bytes ) . sprintf( '|&(?:amp;)*+#(?:%1$d|x0*+%1$x);', $number );
 
 		// In JSON as it is, in JSON in an address, and in one in another one.
 		foreach ( array( '\\\\', '%5C', '%255C' ) as $slash ) {
