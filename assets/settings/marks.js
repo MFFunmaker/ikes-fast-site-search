@@ -201,6 +201,7 @@
 
 			frame = page;
 			coming = null;
+			delete host.dataset.focused;
 			example.hidden = Boolean( page );
 			host.hidden = ! page;
 			host.removeAttribute( 'aria-busy' );
@@ -253,6 +254,8 @@
 			if ( hasMarks || ( hasFound && its === 'excerpts' ) ) {
 				settle( page, hasMarks ? '' : __( 'None of these excerpts has the word, so nothing is marked.', 'ikes-fast-site-search' ), its === 'texts' );
 				page.inert = false;
+				page.contentWindow.addEventListener( 'focus', () => ( host.dataset.focused = '' ) );
+				page.contentWindow.addEventListener( 'blur', () => delete host.dataset.focused );
 				goToMark();
 				return;
 			}

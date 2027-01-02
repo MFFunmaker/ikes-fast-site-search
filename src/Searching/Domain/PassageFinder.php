@@ -121,8 +121,8 @@ final readonly class PassageFinder {
 				continue;
 			}
 
-			// With only a space between them already, they can't be nearer to each other than in "red/oak".
-			if ( $possible === $score[1] && $score[2] >= -2 && ! $words->may_be_joined_in( $piece, $possible ) ) {
+			// With only a space between them they are near enough.
+			if ( $possible === $score[1] && $score[2] >= -2 ) {
 				continue;
 			}
 
@@ -137,7 +137,7 @@ final readonly class PassageFinder {
 				$best  = array( $start, $end );
 			}
 
-			if ( $score === self::score( $words->all, 0 ) ) {
+			if ( $score[1] === $words->all && $score[2] >= -2 ) {
 				break;
 			}
 		}

@@ -134,26 +134,6 @@ final class SearchedWords {
 	}
 
 	/**
-	 * Whether all of some words may stand in a text with no space between them, as in "red/oak".
-	 *
-	 * @param int $words With a bit for each of them.
-	 */
-	public function may_be_joined_in( string $text, int $words ): bool {
-		if ( $words & self::any_bit( $this->characters ) ) {
-			return true;
-		}
-
-		$each = '';
-
-		for ( $which = 1; $which <= $words; $which <<= 1 ) {
-			$any   = array_map( fn ( int|string $some ) => preg_quote( (string) $some, '/' ), array_keys( array_filter( $this->letters, fn ( int $of ) => (bool) ( $of & $which ) ) ) );
-			$each .= $words & $which ? '(?=[^ \n]*?(?:' . implode( '|', $any ) . '))' : '';
-		}
-
-		return preg_match( "/(?<![^ \n])$each/", $this->letters_of( $text ) ) !== 0;
-	}
-
-	/**
 	 * @param string $text Plain text in valid UTF-8.
 	 *
 	 * @return list<array{int, int, int}> Where each one begins and ends, in bytes and in order, and which ones it is: a number

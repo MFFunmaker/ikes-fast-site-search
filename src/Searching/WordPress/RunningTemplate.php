@@ -21,6 +21,9 @@ final class RunningTemplate {
 	/** Whether what is printed now comes to those who change the finished page. */
 	private bool $is_held = false;
 
+	/** How many there are with our own, when that is the last one. */
+	private int $held_at = 0;
+
 	/** @var list<Closure(string, bool): string> */
 	private array $changes = array();
 
@@ -87,6 +90,18 @@ final class RunningTemplate {
 		if ( $this->changes && ! $this->is_held ) {
 			// It can't be sent in parts, because a change may be about what comes before.
 			$this->is_held = ob_start( $this->finish( ... ), 0, PHP_OUTPUT_HANDLER_STDFLAGS ^ PHP_OUTPUT_HANDLER_FLUSHABLE );
+			$this->held_at = ob_get_level();
+
+			// Other plugins end a buffer there that they have begun before ours. If ours were still open, they would take the page out of
+			// ours instead, and PHP would throw away what we make of it.
+			add_action( 'wp_footer', $this->let_go( ... ), PHP_INT_MIN );
+			add_action( 'shutdown', $this->let_go( ... ), PHP_INT_MIN );
+		}
+	}
+
+	private function let_go(): void {
+		if ( $this->is_held && ob_get_level() === $this->held_at ) {
+			ob_end_flush();
 		}
 	}
 
@@ -103,7 +118,8 @@ final class RunningTemplate {
 			return $page;
 		}
 
-		$is_html = self::is_html();
+		// Some templates answer a script in JSON without saying so.
+		$is_html = self::is_html() && ! preg_match( '~^\s*+[{\["]~', $page );
 
 		foreach ( $this->changes as $change ) {
 			try {

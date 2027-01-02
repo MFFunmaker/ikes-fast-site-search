@@ -9,7 +9,8 @@ use IkesFastSiteSearch\Shared\Infrastructure\DatabaseError;
 use WP_Post;
 
 /**
- * Has posts read again when something changes that they show but don't contain: a pattern, or a table of TablePress.
+ * Has posts read again when something changes that they show but don't contain: a pattern, a table of TablePress, or a saved template of
+ * Elementor.
  *
  * To find these posts, somebody has to go through the text of all posts, so that is done in the background.
  */
@@ -34,6 +35,10 @@ final readonly class SharedTextWatcher {
 		add_action( 'deleted_post', $this->pattern_changed( ... ), 10, 2 );
 		// The patterns of a theme are in its files.
 		add_action( 'switch_theme', fn () => self::find_later( array( '<!-- wp:pattern ' ) ) );
+
+		foreach ( array( 'elementor_library', 'elementor_component' ) as $type ) {
+			add_action( "save_post_$type", $this->template_changed( ... ) );
+		}
 
 		foreach ( array( 'saved_table', 'added_table', 'copied_table', 'deleted_table', 'changed_table_id' ) as $event ) {
 			add_action( "tablepress_event_$event", $this->tables_changed( ... ), 10, 2 );
@@ -123,6 +128,12 @@ final readonly class SharedTextWatcher {
 		}
 	}
 
+	private function template_changed( int $post_id ): void {
+		if ( ! PostPrinter::is_printing() ) {
+			wp_schedule_single_event( time(), Worker::FIND, array( $post_id ) );
+		}
+	}
+
 	private function tables_changed( string ...$table_ids ): void {
 		$shortcode = apply_filters( 'tablepress_table_shortcode', 'table' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- With this one of TablePress a site gives it another name.
 
@@ -135,11 +146,11 @@ final readonly class SharedTextWatcher {
 	}
 
 	/**
-	 * @param list<string>|string $texts What the posts have in their text. Or RETRY_UNPRINTED (or nothing, as it once was) after a
-	 *     plugin or theme has changed.
-	 * @param mixed               $known When another process has begun to print such posts again: what it was looking for.
+	 * @param list<string>|string|int $texts What the posts have in their text. Or RETRY_UNPRINTED (or nothing, as it once was) after a
+	 *     plugin or theme has changed. Or the template that they show.
+	 * @param mixed                   $known When another process has begun to print such posts again: what it was looking for.
 	 */
-	private function find( array|string $texts, mixed $known = null ): void {
+	private function find( array|string|int $texts, mixed $known = null ): void {
 		$failure  = '';
 		$is_retry = $texts === self::RETRY_UNPRINTED || $texts === array();
 		$event    = $is_retry ? array( self::RETRY_UNPRINTED, $known ) : array( $texts, 'killed' );
@@ -162,7 +173,7 @@ final readonly class SharedTextWatcher {
 					$notes->retry_unprinted();
 				}
 
-				$notes->with_text( $texts );
+				is_int( $texts ) ? $notes->with_template( $texts ) : $notes->with_text( $texts );
 			}
 		} catch ( DatabaseError $error ) {
 			$failure = $error->getMessage();

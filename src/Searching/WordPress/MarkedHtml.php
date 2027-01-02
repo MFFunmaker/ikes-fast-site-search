@@ -90,7 +90,8 @@ final readonly class MarkedHtml {
 		// A theme may run the shortcodes of an excerpt only after this, and a mark in one would change its settings.
 		$shortcodes = implode( '|', array_map( fn ( int|string $name ) => preg_quote( (string) $name, '~' ), array_keys( $GLOBALS['shortcode_tags'] ?? array() ) ) );
 
-		return '~' . MarkedPage::no_text( self::NO_TEXT )
+		// For screen readers only, such as the title in a link "Continue reading". Nobody sees a mark there.
+		return '~<span\b[^<>]*\bscreen-reader-text\b[^<>]*+>[^<]*+</span>(*SKIP)(*FAIL)|' . MarkedPage::no_text( self::NO_TEXT )
 			. ( $shortcodes === '' ? '' : "|\\[/?+(?:$shortcodes)(?![\\w-])[^\\]]*+\\](*SKIP)(*FAIL)" )
 			// What Vue and others have a browser compute.
 			. '|\{\{[^{}]*+\}\}(*SKIP)(*FAIL)'

@@ -195,7 +195,7 @@ $most_posts = max( array( 1, ...array_column( $settings['types'], 'posts' ) ) );
 					<p class="fss-note"><?php esc_html_e( 'Your theme or another plugin decides this too, so less or more may be found.', 'ikes-fast-site-search' ); ?></p>
 				<?php endif; ?>
 				<?php if ( $settings['unknown_memberships'] ) : ?>
-					<p class="fss-note"><?php /* translators: 1: a plugin, or several, 2: a filter */ echo esc_html( sprintf( __( 'This plugin can’t tell which posts are protected with %1$s. So visitors still find them by any word of their text, as they would without it. A developer can change that with the filter %2$s.', 'ikes-fast-site-search' ), wp_sprintf( '%l', $settings['unknown_memberships'] ), 'ikes_fast_site_search_members_only' ) ); ?></p>
+					<p class="fss-note"><?php /* translators: 1: a plugin, or several, 2: a filter */ echo esc_html( sprintf( __( 'This plugin can’t tell which posts are protected with %1$s. So visitors still find them by any word of their text, as they would without it. A developer can change that with the filter %2$s. Until then, no result shows the passage with the words.', 'ikes-fast-site-search' ), wp_sprintf( '%l', $settings['unknown_memberships'] ), 'ikes_fast_site_search_members_only' ) ); ?></p>
 				<?php endif; ?>
 				<div class="fss-types" data-types>
 					<?php foreach ( $settings['types'] as $content_type ) : ?>
@@ -318,6 +318,9 @@ $most_posts = max( array( 1, ...array_column( $settings['types'], 'posts' ) ) );
 						);
 						?>
 					</fieldset>
+					<?php if ( $settings['unknown_memberships'] ) : ?>
+						<p class="fss-note"><?php /* translators: %s: a plugin, or several */ echo esc_html( sprintf( __( 'For now all results show the excerpt of your theme, whatever you choose here. This plugin can’t tell which posts are protected with %s.', 'ikes-fast-site-search' ), wp_sprintf( '%l', $settings['unknown_memberships'] ) ) ); ?></p>
+					<?php endif; ?>
 					<p id="fss-passages-help"><?php esc_html_e( 'If you keep posts for members with code of your own, take the last one, because WordPress doesn’t tell a search about such code.', 'ikes-fast-site-search' ); ?></p>
 				</div>
 				<div class="fss-shown">

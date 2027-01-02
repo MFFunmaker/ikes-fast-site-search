@@ -58,7 +58,6 @@ final readonly class MembersOnly {
 		'wppb_content_restriction_is_post_restricted' => ProfileBuilder::class,
 		'llms_is_post_restricted_by_membership'       => LifterLms::class,
 		'is_permitted_by_s2member'                    => S2Member::class,
-		// Since its version 7. The ones before have to be asked in another way.
 		'AAM_Framework_Utility_AccessLevels'          => AdvancedAccessManager::class,
 		'WP_ConvertKit'                               => Kit::class,
 		// Only when its newsletter is turned on.
@@ -75,6 +74,12 @@ final readonly class MembersOnly {
 		'woocommerce-memberships' => 'WooCommerce Memberships',
 		'wp-fusion'               => 'WP Fusion',
 		'wp-fusion-lite'          => 'WP Fusion Lite',
+	);
+
+	/** Of these it knows only newer versions. By their folders: the one of KNOWN, the name, and the first version that has it. */
+	private const array KNOWN_SINCE = array(
+		'advanced-access-manager' => array( 'AAM_Framework_Utility_AccessLevels', 'Advanced Access Manager', '7.0' ),
+		'content-control'         => array( 'ContentControl\post_record_is_restricted', 'Content Control', '2.7.5' ),
 	);
 
 	/** @var list<MembershipPlugin> */
@@ -101,8 +106,14 @@ final readonly class MembersOnly {
 		}
 
 		$active = array( ...(array) get_option( 'active_plugins' ), ...( is_multisite() ? array_keys( (array) get_site_option( 'active_sitewide_plugins' ) ) : array() ) );
+		$here   = array_flip( array_map( dirname( ... ), array_filter( $active, is_string( ... ) ) ) );
+		$old    = array_filter( array_intersect_key( self::KNOWN_SINCE, $here ), fn ( array $plugin ) => ! self::is_here( $plugin[0] ) );
 
-		return array_values( array_intersect_key( self::UNKNOWN, array_flip( array_map( dirname( ... ), array_filter( $active, is_string( ... ) ) ) ) ) );
+		return array(
+			...array_values( array_intersect_key( self::UNKNOWN, $here ) ),
+			/* translators: 1: a plugin, 2: a version, such as "7.0" */
+			...array_values( array_map( fn ( array $plugin ) => sprintf( __( '%1$s before version %2$s', 'ikes-fast-site-search' ), $plugin[1], $plugin[2] ), $old ) ),
+		);
 	}
 
 	/**
@@ -257,6 +268,13 @@ final readonly class MembersOnly {
 	 * @return list<class-string<MembershipPlugin>>
 	 */
 	private static function known_here(): array {
-		return array_values( array_unique( array_filter( self::KNOWN, fn ( string $sign ) => function_exists( $sign ) || class_exists( $sign, false ), ARRAY_FILTER_USE_KEY ) ) );
+		return array_values( array_unique( array_filter( self::KNOWN, self::is_here( ... ), ARRAY_FILTER_USE_KEY ) ) );
+	}
+
+	/**
+	 * @param string $sign A function or a class.
+	 */
+	private static function is_here( string $sign ): bool {
+		return function_exists( $sign ) || class_exists( $sign, false );
 	}
 }

@@ -14,11 +14,13 @@ final class AdvancedAccessManager extends MembershipPlugin {
 	public const array RULES = array( 'aam_settings', 'aam_config', 'aam_policy' );
 
 	public function among( array $post_ids ): array {
-		$rules = AAM::api()->posts( 'visitor' );
+		$rules     = AAM::api()->posts( 'visitor' );
+		$addresses = AAM::api()->urls( 'visitor' );
 
 		return $this->ask(
 			$post_ids,
-			fn ( int $post_id ) => $rules->is_restricted( $post_id ) || $rules->is_redirected( $post_id ) || $rules->is_teaser_message_set( $post_id ) || $rules->is_password_protected( $post_id ),
+			fn ( int $post_id ) => $rules->is_restricted( $post_id ) || $rules->is_redirected( $post_id ) || $rules->is_teaser_message_set( $post_id ) || $rules->is_password_protected( $post_id )
+				|| $addresses->is_denied( (string) get_permalink( $post_id ) ),
 			false
 		);
 	}

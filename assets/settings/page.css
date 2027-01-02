@@ -76,11 +76,16 @@ html:has(.fss) {
 	color: inherit;
 }
 
-.fss :is(button, summary, a, iframe, [type="checkbox"], [type="color"]):focus-visible {
+.fss :is(button, summary, a, [type="checkbox"], [type="color"]):focus-visible {
 	border-radius: 3px;
 	outline: 2px solid var(--fss-ink);
 	outline-offset: 2px;
 	box-shadow: none;
+}
+
+.fss [type="radio"]:focus-visible {
+	outline: 2px solid var(--fss-ink);
+	outline-offset: 2px;
 }
 
 /* Head */
@@ -1387,8 +1392,10 @@ html:not([data-fss-keyboard]) :is(.fss-fields, .fss-synonyms) {
 	opacity: 0;
 }
 
-.fss .fss-page iframe:focus-visible {
-	outline-offset: -3px;
+/* Somebody is in the page with the keyboard. A browser tells no style of it. */
+.fss-page[data-focused] {
+	outline: 2px solid var(--fss-ink);
+	outline-offset: 2px;
 }
 
 .fss-page[aria-busy] iframe {
@@ -2031,6 +2038,7 @@ html:not([data-fss-keyboard]) :is(.fss-fields, .fss-synonyms) {
 
 	.fss {
 		--fss-accent: Highlight;
+		--fss-ink: CanvasText;
 		--fss-tint: transparent;
 		--fss-track: GrayText;
 		--fss-edge: ButtonText;

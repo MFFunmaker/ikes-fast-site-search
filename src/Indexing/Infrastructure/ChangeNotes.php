@@ -244,6 +244,32 @@ final readonly class ChangeNotes {
 	}
 
 	/**
+	 * Notes all posts whose layout shows this saved template of Elementor, also through other templates.
+	 */
+	public function with_template( int $template_id ): void {
+		$found = array();
+		$next  = array( $template_id );
+
+		while ( $next ) {
+			// A widget has its number as a text or as a number, and a shortcode in a widget between quotes of its own. They are looked for
+			// as bytes. With the rules of a language the database would take many times as long for a layout of some hundred kilobytes.
+			$signs = array_merge( ...array_map( fn ( int $id ) => array( "\"$id\"", "\"$id\\", ":$id,", ":$id}" ), $next ) );
+			$shown = array_map(
+				intval( ... ),
+				$this->db->column(
+					"SELECT m.post_id FROM %i m JOIN %i p ON p.ID = m.post_id AND p.post_type <> 'revision' WHERE m.meta_key = '_elementor_data' AND ( "
+						. implode( ' OR ', array_fill( 0, count( $signs ), 'LOCATE( CAST( %s AS BINARY ), m.meta_value )' ) ) . ' )',
+					array( $this->wpdb->postmeta, $this->wpdb->posts, ...$signs )
+				)
+			);
+			$next  = array_values( array_diff( $shown, $found ) );
+			array_push( $found, ...$next );
+		}
+
+		$this->posts( $found, self::low_revision() );
+	}
+
+	/**
 	 * @return list<string>|null Any other post with one of these texts was read without the block or shortcode that ended PHP
 	 *     in one. Null when none has done so.
 	 */
