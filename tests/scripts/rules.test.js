@@ -239,7 +239,7 @@ for ( const [ name, answer, count, expected ] of [
 		[ 'a: Oak, https://example.test/edit', ', ', 'span: Elm' ],
 	],
 	[ 'how many more there are is as of now, and not of when the page was loaded', { items: [ { title: 'Elm', url: '' } ], total: 7 }, '7', [ 'span: Elm', ' ', 'and %s more' ] ],
-	[ 'when none of them are left, it says how to have some', { items: [], total: 0 }, '0', [ 'Each one has a checkbox for it where you edit it.' ] ],
+	[ 'when none of them are left, it says how to have some', { items: [], total: 0 }, '0', [ 'To leave out just one, edit it and tick “Leave this out of the search”.' ] ],
 ] ) {
 	test( name, async () => {
 		globalThis.ikesFastSiteSearch.text.safeUrl = ( url ) => url;
@@ -317,23 +317,28 @@ for ( const [ name, where, expected ] of [
 	} );
 }
 
+/** As it is after installing. */
+const MARKS = { on: true, look: 'color', color: 'auto', passage: 'automatic' };
+
 /**
  * The page with its other parts left out. What is in "settings" is what somebody has set on it, and "server" has what is saved.
  *
  * @param {Function} answer Says more about the index than usual. Only then it is saved.
  */
 const openPage = ( answer = nothing ) => {
-	const settings = { weights: { title: 5, 'meta:colour': 2 }, synonyms: [], left_out_types: [], meta_keys: [ 'colour' ], rules: [ 'term:3', 'below:5' ] };
+	const settings = { weights: { title: 5, 'meta:colour': 2 }, synonyms: [], left_out_types: [], meta_keys: [ 'colour' ], rules: [ 'term:3', 'below:5' ], marks: MARKS };
 	const server = structuredClone( settings );
 	const sent = [];
 	const written = [];
 	const learned = [];
+	const previewed = [];
 	const labelsOf = ( weights ) => Object.fromEntries( Object.keys( weights ).map( ( name ) => [ name, name ] ) );
 	const types = [ 'post', 'page' ].map( ( value ) => Object.defineProperty( makeElement( { value, closest: () => makeElement() } ), 'checked', {
 		get: () => ! settings.left_out_types.includes( value ),
 		set: ( is ) => ( settings.left_out_types = [ ...settings.left_out_types.filter( ( type ) => type !== value ), ...( is ? [] : [ value ] ) ] ),
 	} ) );
 	let preview;
+	let changeMarks;
 
 	Object.assign( globalThis, { ResizeObserver: class { observe() {} } } );
 	globalThis.wp.apiFetch = async ( { data } ) => {
@@ -366,16 +371,20 @@ const openPage = ( answer = nothing ) => {
 		} ),
 		words: () => ( { read: () => structuredClone( settings.synonyms ), write: ( synonyms ) => ( settings.synonyms = synonyms ), finish: nothing, isTyping: () => false, check: nothing, forget: nothing } ),
 		rules: () => ( { read: () => [ ...settings.rules ], write: ( rules ) => ( settings.rules = rules ), learn: async ( rules ) => learned.push( ...rules ) } ),
+		marks: ( { changed } ) => {
+			changeMarks = changed;
+			return { read: () => ( { ...settings.marks } ), write: ( marks ) => ( settings.marks = marks ), startOver: nothing };
+		},
 		status: () => ( { draw: nothing, now: () => ( {} ), follow: nothing } ),
 		picker: nothing,
 		preview: ( options ) => {
 			preview = options;
-			return { startOver: nothing, update: nothing };
+			return { startOver: nothing, update: () => previewed.push( options.read() ) };
 		},
 	} );
 	load( 'page' );
 
-	return { settings, server, sent, written, learned, tried: () => preview.read(), canUndo: () => ! page.querySelector( '[data-undo]' ).hidden, click: ( name ) => page.querySelector( `[data-${ name }]` ).click() };
+	return { settings, server, sent, written, learned, previewed, mark: ( marks ) => ( settings.marks = { ...settings.marks, ...marks }, changeMarks() ), tried: () => preview.read(), canUndo: () => ! page.querySelector( '[data-undo]' ).hidden, click: ( name ) => page.querySelector( `[data-${ name }]` ).click() };
 };
 
 /** Changes settings on the page, saves, and says what was sent for it. */
@@ -398,6 +407,7 @@ test( 'only what somebody has changed is sent, so what others have saved since s
 	assert.deepEqual( await save( { left_out_types: [ 'page' ] } ), { left_out_types: [ 'page' ] } );
 	assert.deepEqual( await save( { rules: [ 'term:3' ] } ), { rules: [ 'term:3' ] } );
 	assert.deepEqual( await save( { rules: [] } ), { rules: [] } );
+	assert.deepEqual( await save( { marks: { ...MARKS, look: 'bold' } } ), { marks: { ...MARKS, look: 'bold' } } );
 	// The order means nothing.
 	assert.deepEqual( await save( { rules: [ 'below:5', 'term:3' ], synonyms: [ [ 'sofa', 'couch' ] ] } ), { synonyms: [ [ 'sofa', 'couch' ] ] } );
 	// A new field has a weight of its own.
@@ -410,10 +420,11 @@ test( 'after saving, the page has what others have saved as well', async ( { moc
 
 	Object.assign( server, { synonyms: [ [ 'sofa', 'couch' ] ], left_out_types: [ 'page' ], meta_keys: [ 'colour', 'level' ], weights: { title: 5, 'meta:colour': 7 } } );
 	server.rules.push( 'term:7' );
+	server.marks = { ...MARKS, look: 'line' };
 	settings.weights = { title: 2, 'meta:colour': 2 };
 	await click( 'save' );
 
-	assert.deepEqual( settings, { weights: { title: 2, 'meta:colour': 7, 'meta:level': 1 }, synonyms: [ [ 'sofa', 'couch' ] ], left_out_types: [ 'page' ], meta_keys: [ 'colour', 'level' ], rules: [ 'term:3', 'below:5', 'term:7' ] } );
+	assert.deepEqual( settings, { weights: { title: 2, 'meta:colour': 7, 'meta:level': 1 }, synonyms: [ [ 'sofa', 'couch' ] ], left_out_types: [ 'page' ], meta_keys: [ 'colour', 'level' ], rules: [ 'term:3', 'below:5', 'term:7' ], marks: { ...MARKS, look: 'line' } } );
 	// There is a line for the rule only when it has a name.
 	assert.ok( learned.includes( 'term:7' ) );
 	// Undo would take away what others have done.
@@ -437,7 +448,7 @@ test( 'what somebody has changed while the page was saving stays, and the rest i
 	saving.answer( {} );
 	await saved;
 
-	assert.deepEqual( settings, { weights: { title: 7, 'meta:colour': 9 }, synonyms: [ [ 'elm', 'oak' ] ], left_out_types: [ 'page' ], meta_keys: [ 'colour' ], rules: [] } );
+	assert.deepEqual( settings, { weights: { title: 7, 'meta:colour': 9 }, synonyms: [ [ 'elm', 'oak' ] ], left_out_types: [ 'page' ], meta_keys: [ 'colour' ], rules: [], marks: MARKS } );
 	await click( 'save' );
 	assert.deepEqual( sent[ 1 ], { weights: { title: 7 }, synonyms: [ [ 'elm', 'oak' ] ] } );
 } );
@@ -584,6 +595,33 @@ test( 'a custom field that somebody has removed counts nothing in the preview, a
 
 	await click( 'save' );
 	assert.deepEqual( sent[ 0 ], { weights: {}, meta_keys: [] } );
+} );
+
+test( 'how words are marked is named in the bar, can be undone, and is nothing that the preview asks the site for', async ( { mock } ) => {
+	mock.timers.enable( { apis: [ 'setTimeout' ] } );
+	const shown = [];
+	globalThis.ikesFastSiteSearch.text.say = ( element, text ) => shown.push( text );
+	let press;
+	document.addEventListener = ( type, listener ) => ( type === 'pointerdown' && ( press = listener ) );
+	const { settings, previewed, mark, click } = openPage();
+
+	press();
+	mark( { color: '#ffcf5c' } );
+	assert.ok( shown.includes( 'Marked words changed' ) );
+	assert.equal( page.querySelector( '[data-bar]' ).inert, false );
+
+	const looked = [];
+	const { querySelector } = page;
+	page.querySelector = ( selector ) => looked.push( selector ) && querySelector( selector );
+	click( 'undo' );
+	assert.deepEqual( settings.marks, MARKS );
+	// Nobody should undo something without seeing it.
+	assert.ok( looked.includes( '[data-marks]' ) );
+	previewed.length = 0;
+	mark( { on: false } );
+	assert.deepEqual( previewed, [] );
+	click( 'discard' );
+	assert.deepEqual( settings.marks, MARKS );
 } );
 
 for ( const [ name, change, index, isAtOnce ] of [

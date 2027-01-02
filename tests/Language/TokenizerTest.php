@@ -49,6 +49,15 @@ it( 'finds the terms of a text', function ( string $text, array $terms, string $
 	'nothing'                            => array( ' -- ', array() ),
 ) );
 
+it( 'writes words as they are in the index, and leaves what stands between them', function ( string $text, string $folded ) {
+	expect( analysis()->tokenizer->folded( $text ) )->toBe( $folded );
+} )->with( array(
+	'case and accents'           => array( "Café MÜNCHEN,\nCafe\u{301}!", "cafe munchen,\ncafe!" ),
+	'Greek endings'              => array( 'ΟΔΟΣ', 'οδοσ' ),
+	'characters that nobody sees' => array( "cab\u{AD}inet", 'cabinet' ),
+	'nothing'                    => array( '', '' ),
+) );
+
 it( 'counts how often a term is there, and how long the text is', function () {
 	$found = analysis()->tokenizer->count( 'Oak and oak 1911: Wi-Fi, wifi' );
 

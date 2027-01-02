@@ -12,7 +12,7 @@ final readonly class SettingsPage {
 	private const string SLUG = 'ikes-fast-site-search';
 
 	/** Each one is about one part of the page, and only needs those before it. The last one starts the page. */
-	private const array SCRIPTS = array( 'text', 'motion', 'tabs', 'ranking', 'slider', 'fields', 'picker', 'words', 'rules', 'status', 'preview', 'page' );
+	private const array SCRIPTS = array( 'text', 'motion', 'tabs', 'ranking', 'slider', 'fields', 'picker', 'words', 'rules', 'colors', 'marks', 'status', 'preview', 'page' );
 
 	/**
 	 * @param string                  $file     The plugin's main file.
@@ -36,6 +36,7 @@ final readonly class SettingsPage {
 		return array(
 			'ranking' => __( 'Ranking', 'ikes-fast-site-search' ),
 			'content' => __( 'Content', 'ikes-fast-site-search' ),
+			'site'    => __( 'On your site', 'ikes-fast-site-search' ),
 		);
 	}
 

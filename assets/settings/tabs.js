@@ -16,7 +16,7 @@
 
 		const show = ( shown ) => {
 			links.forEach( ( link ) => link === shown ? link.setAttribute( 'aria-current', 'page' ) : link.removeAttribute( 'aria-current' ) );
-			sections.forEach( ( section ) => ( section.hidden = section.dataset.on !== shown.dataset.tab ) );
+			sections.forEach( ( section ) => ( section.hidden = ! section.dataset.on.split( ' ' ).includes( shown.dataset.tab ) ) );
 		};
 
 		const go = ( link ) => {

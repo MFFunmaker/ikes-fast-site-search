@@ -84,14 +84,14 @@ final readonly class LeftOutList {
 		$page = $this->names->page( $id );
 
 		if ( ! $page ) {
-			return __( 'A page that no longer exists, and all pages below it', 'ikes-fast-site-search' );
+			return __( 'A page that no longer exists, and its subpages', 'ikes-fast-site-search' );
 		}
 
 		// A plugin can have pages of its own, with the same names.
 		$path = $page['kind'] === 'page' ? $page['path'] : self::label_of_type( $page['kind'] ) . " › $page[path]";
 
 		/* translators: %s: title of a page, with those above it */
-		return sprintf( __( '%s, and all pages below it', 'ikes-fast-site-search' ), $path );
+		return sprintf( __( '%s and its subpages', 'ikes-fast-site-search' ), $path );
 	}
 
 	private static function label_of_type( string $name ): string {

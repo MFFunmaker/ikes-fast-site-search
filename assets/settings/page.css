@@ -76,11 +76,16 @@ html:has(.fss) {
 	color: inherit;
 }
 
-.fss :is(button, summary, a, [type="checkbox"]):focus-visible {
+.fss :is(button, summary, a, [type="checkbox"], [type="color"]):focus-visible {
 	border-radius: 3px;
 	outline: 2px solid var(--fss-ink);
 	outline-offset: 2px;
 	box-shadow: none;
+}
+
+.fss [type="radio"]:focus-visible {
+	outline: 2px solid var(--fss-ink);
+	outline-offset: 2px;
 }
 
 /* Head */
@@ -1019,7 +1024,7 @@ html:not([data-fss-keyboard]) :is(.fss-fields, .fss-synonyms) {
 	color: var(--fss-soft);
 }
 
-.fss .fss-types input {
+.fss input:is([type="checkbox"], [type="radio"]) {
 	position: relative;
 	width: 20px;
 	height: 20px;
@@ -1032,17 +1037,17 @@ html:not([data-fss-keyboard]) :is(.fss-fields, .fss-synonyms) {
 	transition: background-color 150ms ease, box-shadow 150ms ease, transform 150ms var(--fss-ease-out);
 }
 
-.fss .fss-types input:checked {
+.fss input:is([type="checkbox"], [type="radio"]):checked {
 	background: var(--fss-accent);
 	box-shadow: inset 0 0 0 1px var(--fss-accent);
 }
 
-.fss .fss-types label:active input {
+.fss label:active :is([type="checkbox"], [type="radio"]) {
 	transform: scale(0.94);
 }
 
 /* The check is drawn from its short end to its long one. */
-.fss .fss-types input::before {
+.fss input:is([type="checkbox"], [type="radio"])::before {
 	position: absolute;
 	inset: 0;
 	float: none;
@@ -1056,8 +1061,39 @@ html:not([data-fss-keyboard]) :is(.fss-fields, .fss-synonyms) {
 	content: "";
 }
 
-.fss .fss-types input:checked::before {
+.fss input:is([type="checkbox"], [type="radio"]):checked::before {
 	mask-position: 0 0;
+}
+
+/* One of several is a dot. */
+.fss input[type="radio"],
+.fss input[type="radio"]::before {
+	border-radius: 50%;
+}
+
+.fss input[type="radio"]::before {
+	inset: 6px;
+	clip-path: none;
+	mask: none;
+	opacity: 0;
+	transition: opacity 150ms ease;
+}
+
+.fss input[type="radio"]:checked::before {
+	opacity: 1;
+}
+
+.fss-check {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	min-height: 40px;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.fss-check input {
+	flex: none;
 }
 
 /* What is left out */
@@ -1135,6 +1171,12 @@ html:not([data-fss-keyboard]) :is(.fss-fields, .fss-synonyms) {
 	width: 160px;
 }
 
+/* On grey, the usual colour is too light to read for some here too. */
+.fss .fss-builder > p {
+	margin-top: 12px;
+	color: var(--fss-ink);
+}
+
 .fss-ends {
 	display: flex;
 	flex-wrap: wrap;
@@ -1165,7 +1207,260 @@ html:not([data-fss-keyboard]) :is(.fss-fields, .fss-synonyms) {
 	margin-inline-end: 12px;
 }
 
+/* On your site: what can be set, and beside it what comes of it */
+
+.fss-settings .fss-wide {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
+	gap: 24px 64px;
+}
+
+.fss-chosen {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	align-items: flex-start;
+}
+
+.fss-chosen > .fss-check {
+	margin-top: 8px;
+}
+
+.fss fieldset {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.fss legend {
+	padding: 0;
+}
+
+.fss-marking {
+	padding-inline-start: 30px;
+}
+
+.fss [data-passages] {
+	margin-top: 20px;
+}
+
+[data-passages] legend {
+	margin-bottom: 4px;
+	font-weight: 600;
+}
+
+/* Each choice has a sentence about it, so its circle stands beside the first line and not in the middle. */
+[data-passages] .fss-check {
+	align-items: flex-start;
+	padding-block: 8px;
+}
+
+[data-passages] small {
+	display: block;
+	margin-top: 2px;
+	color: var(--fss-soft);
+	font-size: inherit;
+}
+
+.fss .fss-colors {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 4px;
+	align-items: center;
+	margin-top: 12px;
+}
+
+.fss-colors legend {
+	float: inline-start;
+	width: 100%;
+	color: var(--fss-soft);
+}
+
+.fss-colors label {
+	position: relative;
+	display: grid;
+	justify-items: center;
+	gap: 4px;
+	/* A name that is longer in another language makes room for itself. */
+	min-width: 60px;
+	max-width: 96px;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.fss .fss-colors input[type="radio"] {
+	position: absolute;
+	width: 36px;
+	height: 36px;
+	opacity: 0;
+}
+
+.fss-colors span {
+	width: 36px;
+	height: 36px;
+	border-radius: 50%;
+	background: var(--color);
+	box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2);
+}
+
+.fss-colors[data-look="line"] span {
+	background: var(--line);
+}
+
+.fss-colors :checked + span {
+	outline: 2px solid var(--fss-accent);
+	outline-offset: 2px;
+}
+
+.fss-colors :focus-visible + span {
+	outline: 3px solid var(--fss-ink);
+	outline-offset: 2px;
+}
+
+.fss-colors b {
+	color: var(--fss-soft);
+	font-size: 12px;
+	font-weight: 400;
+	text-align: center;
+	overflow-wrap: anywhere;
+}
+
+.fss-colors :checked ~ b {
+	color: var(--fss-ink);
+}
+
+.fss input[type="color"] {
+	width: 48px;
+	height: 36px;
+	margin: 0;
+	padding: 2px;
+	border: 1px solid var(--fss-edge);
+	border-radius: 4px;
+	background: #fff;
+	cursor: pointer;
+}
+
+.fss-contrast {
+	margin-top: 16px;
+}
+
+.fss .fss-contrast p {
+	position: relative;
+	margin-bottom: 6px;
+	padding-inline-start: 24px;
+	color: var(--fss-ink);
+	font-variant-numeric: tabular-nums;
+}
+
+.fss-contrast p::before {
+	position: absolute;
+	inset-inline-start: 0;
+	color: #007a3d;
+	font-weight: 700;
+	content: "✓" / "";
+}
+
+.fss-contrast p[data-good="false"]::before {
+	inset-inline-start: 5px;
+	color: #9a5b00;
+	content: "!" / "";
+}
+
+.fss-contrast button {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	margin-inline-start: 24px;
+}
+
+.fss-swatch {
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background: var(--color);
+	box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2);
+}
+
+.fss-shown {
+	display: grid;
+	gap: 8px;
+}
+
+.fss-page {
+	position: relative;
+	height: 560px;
+	border-radius: 6px;
+	outline: 1px solid var(--fss-track);
+	overflow: clip;
+}
+
+.fss-page iframe {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	border: 0;
+	border-radius: inherit;
+	background: #fff;
+	transition: opacity 200ms ease;
+}
+
+/* A new page, until it is there */
+.fss-page iframe[inert] {
+	opacity: 0;
+}
+
+/* Somebody is in the page with the keyboard. A browser tells no style of it. */
+.fss-page[data-focused] {
+	outline: 2px solid var(--fss-ink);
+	outline-offset: 2px;
+}
+
+.fss-page[aria-busy] iframe {
+	transition-delay: 300ms;
+}
+
+.fss-page[aria-busy] iframe:not([inert]) {
+	opacity: 0.5;
+}
+
+.fss-page[aria-busy]::before {
+	position: absolute;
+	inset: 0 30% 0 24px;
+	background: repeating-linear-gradient(transparent 0 32px, var(--fss-active) 0 48px, transparent 0 64px, var(--fss-active) 0 74px, transparent 0 84px, var(--fss-active) 0 94px, transparent 0 120px);
+	animation: fss-appear 200ms 150ms both;
+	content: "";
+}
+
+.fss .fss-example {
+	height: auto;
+}
+
+.fss-example div {
+	padding: 24px;
+	background: #fff;
+	font-size: 15px;
+	line-height: 1.6;
+}
+
+.fss-example [data-theme="dark"] {
+	background: #1d2327;
+	color: #f0f0f1;
+}
+
+.fss-example strong {
+	display: block;
+	margin-bottom: 4px;
+	font-size: 17px;
+}
+
 /* Preview */
+
+/* Where it isn't shown, the settings have its room too. */
+.fss-columns:has(> .fss-preview[hidden]) {
+	grid-template-columns: minmax(0, 1fr);
+}
 
 .fss-preview {
 	position: sticky;
@@ -1553,8 +1848,12 @@ html:not([data-fss-keyboard]) :is(.fss-fields, .fss-synonyms) {
 		max-width: 720px;
 	}
 
-	.fss-columns {
+	.fss-columns,
+	.fss-settings .fss-wide {
 		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.fss-columns {
 		reading-flow: grid-order;
 	}
 
@@ -1583,7 +1882,7 @@ html:not([data-fss-keyboard]) :is(.fss-fields, .fss-synonyms) {
 		}
 
 		/* What the keyboard gets to isn't under it. */
-		html:has(.fss) {
+		html:has(.fss-preview:not([hidden])) {
 			scroll-padding-block-start: calc(3 * 65px + 64px);
 		}
 
@@ -1699,6 +1998,8 @@ html:not([data-fss-keyboard]) :is(.fss-fields, .fss-synonyms) {
 
 	.fss .button,
 	.fss-types label,
+	.fss-check,
+	.fss input[type="color"],
 	.fss-rules li,
 	.fss .fss-sentence :is(select, input),
 	.fss .fss-picker input,
@@ -1746,13 +2047,17 @@ html:not([data-fss-keyboard]) :is(.fss-fields, .fss-synonyms) {
 	.fss-line,
 	.fss-score,
 	.fss-remove::after,
-	.fss .fss-types input,
+	.fss input:is([type="checkbox"], [type="radio"]),
+	.fss-colors span,
+	.fss-swatch,
+	.fss-example div,
 	.fss-option[aria-selected="true"] {
 		forced-color-adjust: none;
 	}
 
 	.fss {
 		--fss-accent: Highlight;
+		--fss-ink: CanvasText;
 		--fss-tint: transparent;
 		--fss-track: GrayText;
 		--fss-edge: ButtonText;
@@ -1786,7 +2091,7 @@ html:not([data-fss-keyboard]) :is(.fss-fields, .fss-synonyms) {
 		}
 	}
 
-	.fss .fss-types input {
+	.fss input:is([type="checkbox"], [type="radio"]) {
 		background: Canvas;
 
 		&::before {
@@ -1798,7 +2103,7 @@ html:not([data-fss-keyboard]) :is(.fss-fields, .fss-synonyms) {
 @media (prefers-reduced-motion: reduce) {
 	.fss .button:active,
 	.fss-searches button:active,
-	.fss .fss-types label:active input,
+	.fss label:active :is([type="checkbox"], [type="radio"]),
 	.fss-remove:active::after,
 	.fss-bar[inert],
 	.fss-slider[data-held] .fss-thumb::before {
@@ -1822,7 +2127,7 @@ html:not([data-fss-keyboard]) :is(.fss-fields, .fss-synonyms) {
 	}
 
 	.fss-bar[data-mode="saved"] svg,
-	.fss .fss-types input::before {
+	.fss input:is([type="checkbox"], [type="radio"])::before {
 		animation: none;
 		transition: none;
 	}

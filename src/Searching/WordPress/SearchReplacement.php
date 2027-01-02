@@ -4,6 +4,7 @@ namespace IkesFastSiteSearch\Searching\WordPress;
 
 use Closure;
 use IkesFastSiteSearch\Searching\Domain\CorrectedSearch;
+use IkesFastSiteSearch\Searching\Domain\SearchedWords;
 use IkesFastSiteSearch\Searching\Infrastructure\PostOrder;
 use IkesFastSiteSearch\Searching\Infrastructure\PostsLeftOut;
 use IkesFastSiteSearch\Searching\Infrastructure\QueryEligibility;
@@ -32,6 +33,8 @@ final class SearchReplacement {
 	 * @param TablePressSearch       $tables                    What is missing in the searches that WordPress answers.
 	 * @param Closure(): PostsLeftOut $left_out                 What the owner has left out of the current site's search.
 	 * @param Closure(): bool|null   $has_membership_protection Whether membership protection is active on this site.
+	 * @param Closure(Throwable): void|null $notice             Is told when the index could not answer.
+	 * @param Closure(WP_Query, SearchedWords): MatchingPassages|null $passages What shows where the words stand.
 	 */
 	public function __construct(
 		private readonly Closure $site,
@@ -40,6 +43,7 @@ final class SearchReplacement {
 		private readonly Closure $left_out,
 		private readonly ?Closure $has_membership_protection = null,
 		private readonly ?Closure $notice = null,
+		private readonly ?Closure $passages = null,
 	) {
 		$this->searches = new WeakMap();
 		$this->fallback = new WordPressFallback( $site, $database, $left_out, $has_membership_protection );
@@ -56,7 +60,7 @@ final class SearchReplacement {
 		add_filter( 'comment_feed_where', $this->limit_comments( ... ), PHP_INT_MAX, 2 );
 
 		add_filter( 'posts_pre_query', $this->give_page( ... ), 10, 2 );
-		add_filter( 'posts_pre_query', $this->forget_corrections( ... ), PHP_INT_MAX, 2 );
+		add_filter( 'posts_pre_query', $this->forget_words( ... ), PHP_INT_MAX, 2 );
 		add_filter( 'jetpack_search_should_handle_query', $this->without_jetpack_search( ... ), 10, 2 );
 		add_filter( 'found_posts_query', $this->skip_found_posts_query( ... ), PHP_INT_MAX, 2 );
 		add_filter( 'found_posts', $this->give_total( ... ), PHP_INT_MIN, 2 );
@@ -70,7 +74,7 @@ final class SearchReplacement {
 
 		// Not a filter for others to change anything, but one that they ask.
 		add_filter( 'ikes_fast_site_search_corrections', fn ( mixed $none, mixed $query = null ): mixed => $query instanceof WP_Query ? $this->corrected( $query )?->words() ?? $none : $none, 10, 2 );
-		add_filter( 'template_include', $this->prepare_notice( ... ), PHP_INT_MAX );
+		add_filter( 'template_include', $this->prepare_page( ... ), PHP_INT_MAX );
 	}
 
 	private function remember_conditions( mixed $conditions, WP_Query $query ): mixed {
@@ -129,6 +133,7 @@ final class SearchReplacement {
 			$search->page        = null;
 			$search->total       = null;
 			$search->corrections = null;
+			$search->words       = null;
 			$search->is_answered = false;
 			$answered            = null;
 		}
@@ -216,6 +221,7 @@ final class SearchReplacement {
 			$limited = $found ? $this->limited_to( $found[0], $clauses, $where ) : null;
 
 			$search->corrections = $limited ? $site->corrections( $found[1] ) : null;
+			$search->words       = $limited ? $site->words( $found[2], (string) $query->get( 's' ) ) : null;
 
 			return $limited;
 		}
@@ -227,9 +233,11 @@ final class SearchReplacement {
 			return null;
 		}
 
-		[ $search->page, $search->total, $corrections ] = $found;
-		$search->corrections                            = $site->corrections( $corrections );
-		$search->has_limits                             = trim( $clauses['limits'] ) !== '';
+		[ $search->page, $search->total, $corrections, $patterns ] = $found;
+
+		$search->corrections = $site->corrections( $corrections );
+		$search->words       = $site->words( $patterns, (string) $query->get( 's' ) );
+		$search->has_limits  = trim( $clauses['limits'] ) !== '';
 
 		$clauses = $this->only( $search, $clauses, $graphql ? array( $for_all, '' ) : $where );
 
@@ -241,6 +249,7 @@ final class SearchReplacement {
 				$search->page        = null;
 				$search->total       = null;
 				$search->corrections = null;
+				$search->words       = null;
 
 				return null;
 			}
@@ -381,6 +390,7 @@ final class SearchReplacement {
 			// Even if these are the same posts, somebody else has found them.
 			$search->total       = null;
 			$search->corrections = null;
+			$search->words       = null;
 		}
 
 		// If another plugin has changed the statement, it expects WordPress to run it.
@@ -420,18 +430,20 @@ final class SearchReplacement {
 	}
 
 	/**
-	 * Nothing was corrected in results that somebody else has given, or that WordPress finds with another statement.
+	 * Nothing was corrected in results that somebody else has given, or that WordPress finds with another statement, and nobody knows
+	 * by which words they were found.
 	 */
-	private function forget_corrections( mixed $posts, WP_Query $query ): mixed {
+	private function forget_words( mixed $posts, WP_Query $query ): mixed {
 		$search = $this->searches[ $query ] ?? null;
 
-		if ( $search?->corrections ) {
+		if ( $search?->words ) {
 			$is_ours = $posts === null
 				? $search->request === $query->request
 				: $search->page === array_map( fn ( mixed $post ) => (int) ( $post->ID ?? $post ), array_values( (array) $posts ) );
 
 			if ( ! $is_ours ) {
 				$search->corrections = null;
+				$search->words       = null;
 			}
 		}
 
@@ -475,12 +487,18 @@ final class SearchReplacement {
 	/**
 	 * Only pages that are made from a template get here. Feeds, the REST API and the admin area don't.
 	 */
-	private function prepare_notice( mixed $template ): mixed {
+	private function prepare_page( mixed $template ): mixed {
 		$query     = $GLOBALS['wp_the_query'];
+		$words     = ( $this->searches[ $query ] ?? null )?->words;
 		$corrected = $this->corrected( $query );
+		$running   = $words && $query->posts ? new RunningTemplate( (string) $template ) : null;
 
-		if ( $corrected ) {
-			( new CorrectionNotice( $query, $corrected ) )->boot( (string) $template );
+		if ( $running && $this->passages ) {
+			( $this->passages )( $query, $words )->boot( $running );
+		}
+
+		if ( $running && $corrected ) {
+			( new CorrectionNotice( $query, $corrected ) )->boot( $running );
 		} elseif ( str_contains( (string) ( $GLOBALS['_wp_current_template_content'] ?? '' ), 'wp:ikes-fast-site-search/' ) ) {
 			// Only then, because all other pages load nothing of the notice.
 			CorrectionNotice::leave_empty( (string) $template );

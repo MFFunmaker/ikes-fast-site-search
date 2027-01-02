@@ -2,8 +2,6 @@
 
 namespace IkesFastSiteSearch\Indexing\Infrastructure;
 
-use Closure;
-use ReflectionFunction;
 use WP_Block_Type;
 use WP_Block_Type_Registry;
 
@@ -40,14 +38,20 @@ final class PrintedNames {
 	/** The influences on an index that come from here start with this. */
 	private const string INFLUENCE = 'content:';
 
+	/** Behind this they name the plugins that can hide parts of a page builder's layout. */
+	private const string HIDE_PARTS = ':parts=';
+
 	/** And they end with this when a plugin can hide blocks. */
 	private const string HIDES = ':hides';
 
 	/** Finds whatever has to be printed. */
 	private readonly string $pattern;
 
-	/** @var list<string> The plugins that can hide any block. */
+	/** @var list<string> The plugins and themes that have a say when any block is shown, and so may keep some from visitors. */
 	private readonly array $hiders;
+
+	/** @var list<string> The same for the parts of a page builder's layout. */
+	private readonly array $hiders_of_parts;
 
 	/** @var array<string, bool> */
 	private array $decided = array();
@@ -61,10 +65,11 @@ final class PrintedNames {
 		sort( $shortcodes );
 		sort( $blocks );
 
-		$is_printed    = fn ( string $name ) => $this->prints( $name );
-		$printed       = array_filter( $blocks, $is_printed );
-		$this->hiders  = self::plugins_that_change_blocks();
-		$this->pattern = '~"(?:bindings|blockVisibility)":'
+		$is_printed            = fn ( string $name ) => $this->prints( $name );
+		$printed               = array_filter( $blocks, $is_printed );
+		$this->hiders          = self::plugins_that_change_blocks();
+		$this->hiders_of_parts = PageBuilders::hiders();
+		$this->pattern         = '~"(?:bindings|blockVisibility)":'
 			. self::any_of( array_filter( $shortcodes, $is_printed ), '|\[(?:%s)(?![\w-])' )
 			. self::any_of( $printed, '|<!-- wp:(?:core/)?(?:%s)\s' )
 			// Text between two tags belongs to the post, whatever the name is. But who may read it only shows when it is printed.
@@ -123,6 +128,17 @@ final class PrintedNames {
 	}
 
 	/**
+	 * @param list<string> $influences On the present index.
+	 *
+	 * @return list<string> The plugins that can hide parts of a page builder's layout, also those that do nothing in this process.
+	 */
+	public function hiders_of_parts( array $influences ): array {
+		preg_match_all( '~' . self::HIDE_PARTS . '([^:\n]+)~', implode( "\n", self::known( $influences ) ), $found );
+
+		return array_values( array_unique( array_merge( $this->hiders_of_parts, ...array_map( fn ( string $names ) => explode( ',', $names ), $found[1] ) ) ) );
+	}
+
+	/**
 	 * What is known here, as influences on an index. All posts are read again when it changes, for example because a plugin
 	 * with a shortcode was turned on.
 	 *
@@ -136,7 +152,8 @@ final class PrintedNames {
 	 */
 	public function influences( array $influences, string $channel = 'cron' ): array {
 		$known = self::known( $influences );
-		$here  = self::VERSION . '-' . md5( $this->pattern . implode( ' ', $this->hiders ) ) . ( $this->hiders ? self::HIDES : '' );
+		$parts = $this->hiders_of_parts ? self::HIDE_PARTS . implode( ',', $this->hiders_of_parts ) : '';
+		$here  = self::VERSION . '-' . md5( $this->pattern . implode( ' ', $this->hiders ) ) . $parts . ( $this->hiders ? self::HIDES : '' );
 		$kind  = self::INFLUENCE . $channel . ':';
 
 		if ( array_filter( $known, fn ( string $influence ) => str_ends_with( $influence, ":$here" ) ) ) {
@@ -199,42 +216,7 @@ final class PrintedNames {
 	 *
 	 * @return list<string> The names of their folders or files.
 	 */
-	private static function plugins_that_change_blocks(): array {
-		$found = array();
-
-		foreach ( $GLOBALS['wp_filter'] as $hook => $listeners ) {
-			if ( $hook !== 'pre_render_block' && ! str_starts_with( (string) $hook, 'render_block' ) ) {
-				continue;
-			}
-
-			foreach ( array_merge( ...array_values( $listeners->callbacks ) ) as $listener ) {
-				$function = $listener['function'];
-				$file     = is_callable( $function ) ? wp_normalize_path( (string) ( new ReflectionFunction( Closure::fromCallable( $function ) ) )->getFileName() ) : '';
-
-				// WordPress's own hide nothing that are_in() doesn't notice. Only __return_empty_string() can, and it is in this file.
-				if ( ! self::is_in( ABSPATH . WPINC, $file ) || str_ends_with( $file, '/functions.php' ) ) {
-					$theme   = array_filter( array( get_stylesheet_directory(), get_template_directory() ), fn ( string $folder ) => self::is_in( $folder, $file ) );
-					$found[] = $theme ? basename( reset( $theme ) ) : explode( '/', plugin_basename( $file ) )[0];
-				}
-			}
-		}
-
-		$found = array_values( array_diff( array_unique( $found ), self::HARMLESS ) );
-		sort( $found );
-
-		return $found;
-	}
-
-	/**
-	 * Some hosts have one WordPress for all sites, and each site only has links to it. PHP says where a file really is.
-	 */
-	private static function is_in( string $folder, string $file ): bool {
-		foreach ( array( $folder, realpath( $folder ) ) as $place ) {
-			if ( $place && str_starts_with( $file, trailingslashit( wp_normalize_path( $place ) ) ) ) {
-				return true;
-			}
-		}
-
-		return false;
+	public static function plugins_that_change_blocks(): array {
+		return array_values( array_diff( Listeners::to( '~^(?:pre_render_block$|render_block)~' ), self::HARMLESS ) );
 	}
 }

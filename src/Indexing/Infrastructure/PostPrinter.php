@@ -4,6 +4,7 @@ namespace IkesFastSiteSearch\Indexing\Infrastructure;
 
 use Closure;
 use Error;
+use IkesFastSiteSearch\Indexing\Application\Contracts\Field;
 use IkesFastSiteSearch\Shared\Infrastructure\RiskyWork;
 use Throwable;
 use WP_Block_Patterns_Registry;
@@ -130,11 +131,12 @@ final class PostPrinter {
 	}
 
 	/**
-	 * @param array<string, string> $fields HTML by field name.
+	 * @param array<string, string>           $fields  HTML by field name.
+	 * @param Closure(string): string|null    $visible Leaves out of the content what the post's page builder hides.
 	 *
 	 * @return array<string, string>|null The same, printed. Null when that is not possible with this post.
 	 */
-	public function print( int $post_id, array $fields ): ?array {
+	public function print( int $post_id, array $fields, ?Closure $visible = null ): ?array {
 		$post = $this->quarantine->is_quarantined( $post_id ) ? null : get_post( $post_id );
 
 		if ( ! $post ) {
@@ -152,7 +154,9 @@ final class PostPrinter {
 		try {
 			$this->enter( $post );
 
-			return array_map( fn ( string $html ) => (string) apply_filters( 'the_content', $html ), $fields ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's own.
+			$printed = array_map( fn ( string $html ) => (string) apply_filters( 'the_content', $html ), $fields ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's own.
+
+			return $visible ? array_replace( $printed, array( Field::CONTENT => $visible( $printed[ Field::CONTENT ] ) ) ) : $printed;
 		} catch ( Throwable $error ) {
 			// Not one of its blocks or shortcodes, but what a plugin does with each of them.
 			self::complain( 'A filter', $error );

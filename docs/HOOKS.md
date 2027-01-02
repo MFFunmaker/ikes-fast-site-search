@@ -13,11 +13,12 @@ Other plugins may rely on these and on nothing else. Each is documented where it
 | `ikes_fast_site_search_post_ids` | Which posts are indexed. Visitors don't find the others, not even by a phrase, which WordPress answers | when a post is read next |
 | `ikes_fast_site_search_batch_fields` | The fields of many posts at once, for a plugin that loads its own data | when a post is read next |
 | `ikes_fast_site_search_fields` | The fields of one post | when a post is read next |
-| `ikes_fast_site_search_members_only` | Which posts only members may read. Of these the index has only the title, the terms and the author | within an hour, or soon after the action below |
+| `ikes_fast_site_search_members_only` | Which posts only members may read. Of these the index has only the title, the terms and the author, and results show no passage of the text | within an hour, or soon after the action below. The passages at once |
 | `ikes_fast_site_search_weights` | What each field is worth | at once |
 | `ikes_fast_site_search_synonyms` | What else to look for when a word is typed (one-directional) | at once |
 | `ikes_fast_site_search_corrects` | Whether typos are corrected in a search | at once |
 | `ikes_fast_site_search_notice` | What stands above the results when a typo was corrected | at once |
+| `ikes_fast_site_search_shows_passage` | Whether a result shows the passage where the searched words stand, or the excerpt that the theme would show | at once |
 | `ikes_fast_site_search_answers` | Whether the index or WordPress answers a search. Say no, and WordPress also finds the posts that are not indexed | at once |
 | `ikes_fast_site_search_cache_query` | Whether the results of a search are kept in the object cache | at once |
 
@@ -67,7 +68,7 @@ If the field has product numbers such as BAG-104, add `'is_code' => true`. Then 
 
 A plugin that keeps posts for its members says which they are. It is asked about some posts at a time, while nobody is logged in
 and no page is shown. [`Membership/`](../src/Indexing/Infrastructure/Membership) has the plugins that need not do this. MemberPress,
-WooCommerce Memberships, s2Member and Memberful are not among them.
+WooCommerce Memberships, Memberful, Restrict User Access, WP Fusion, Patreon WordPress and ContentProtector are not among them.
 
 ```php
 add_filter( 'ikes_fast_site_search_members_only', fn ( $members_only, $post_ids ) => array(
@@ -123,3 +124,26 @@ Each word is there as it was typed, with the one that was looked for instead. Bo
 when nothing was corrected, and when WordPress or another plugin answered the search. Each word that was meant is in one of the posts
 that the query has given, so it gives away nothing else. If you take posts away or change their titles after the query has run, do that
 in `$query->posts` before you ask. When a query gives more than 100 posts at once, only the first 100 are looked at.
+
+## Passages and marked words
+
+On a page of results, `get_the_excerpt()` and the block "Excerpt" give the passage where the searched words stand. A theme need not do
+anything for that. An excerpt that somebody has written stays.
+
+```php
+// Recipes show what somebody has written about them, or their first lines. The second argument is the WP_Post.
+add_filter( 'ikes_fast_site_search_shows_passage', fn ( $shows, $post ) => $shows && $post->post_type !== 'recipe', 10, 2 );
+```
+
+The first argument is what the owner has chosen: yes for posts without a written excerpt, for all posts or for none. Say yes for one with
+a written excerpt, and it shows a passage if the excerpt has none of the words.
+
+The words are marked in both, and in the whole text if the theme shows that with `the_content()` or the block "Content". In the finished
+page a marked word is `<mark class="ikes-fast-site-search-mark">`, and its look comes from `<style id="ikes-fast-site-search-marks">` in
+the head. Until then two invisible characters stand around it, others on each page, out of U+E01F0 to U+E0FFF. So somebody who keeps an
+excerpt for other pages has to take them out, or had better not keep one that was made on a page of results. Where no finished page can be
+changed, as in a feed or an answer in JSON, there are none.
+
+There is no passage of posts that only members may read, whatever the filter says. `ikes_fast_site_search_members_only`, above, says which
+these are. Neither is there one of a post with a group, columns or the like that may be hidden from some people. A plugin that hides
+blocks is noticed if it does so with WordPress's filters for blocks, such as `render_block`.

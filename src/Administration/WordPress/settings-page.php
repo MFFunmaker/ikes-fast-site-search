@@ -15,10 +15,10 @@ defined( 'ABSPATH' ) || exit;
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- SettingsPage::show() includes this file, so nothing here is global.
 
 /**
- * Which tab a section is on. Those of the other tabs are on the page too, so what isn't saved yet stays when somebody goes there.
+ * Which tabs a section is on. Those of the other tabs are on the page too, so what isn't saved yet stays when somebody goes there.
  */
-$on = static function ( string $name ) use ( $tab ): void {
-	printf( 'data-on="%s"%s', esc_attr( $name ), $name === $tab ? '' : ' hidden' );
+$on = static function ( string ...$names ) use ( $tab ): void {
+	printf( 'data-on="%s"%s', esc_attr( implode( ' ', $names ) ), in_array( $tab, $names, true ) ? '' : ' hidden' );
 };
 
 /**
@@ -87,6 +87,39 @@ $show_rule = static function ( array $rule ): void {
 	</li>
 	<?php
 };
+
+/**
+ * Some choices, of which one counts.
+ *
+ * @param array<string, string> $choices What each one is called, by its value.
+ */
+$show_choices = static function ( string $name, array $choices, string $chosen, array $more = array() ): void {
+	foreach ( $choices as $value => $label ) :
+		$id = "$name-$value";
+		?>
+		<label class="fss-check"><input type="radio" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $value ); ?>"<?php checked( $value, $chosen ); ?><?php echo isset( $more[ $value ] ) ? sprintf( ' aria-labelledby="%1$s" aria-describedby="%1$s-more"', esc_attr( $id ) ) : ''; ?>><span><span id="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $label ); ?></span><?php echo isset( $more[ $value ] ) ? sprintf( '<small id="%s-more">%s</small>', esc_attr( $id ), esc_html( $more[ $value ] ) ) : ''; ?></span></label>
+		<?php
+	endforeach;
+};
+
+/**
+ * One color for marked words, as a round swatch.
+ *
+ * @param array{string, string}|null $colors The one behind a word and the one under it. Null where these aren't known yet.
+ */
+$show_color = static function ( string $value, string $label, string $style, ?array $colors = null ): void {
+	?>
+	<label><input type="radio" name="fss-marks-color" value="<?php echo esc_attr( $value ); ?>"<?php echo $colors ? sprintf( ' data-color="%s" data-line="%s"', esc_attr( $colors[0] ), esc_attr( $colors[1] ) ) : ''; ?>><span style="<?php echo esc_attr( $style ); ?>"></span><b><?php echo esc_html( $label ); ?></b></label>
+	<?php
+};
+
+// Black can be read on all that go behind a word. Those that go under it have 3 to 1 or more, in a light theme and in a dark one.
+$mark_colors = array(
+	'amber' => array( __( 'Amber', 'ikes-fast-site-search' ), '#ffcf5c', '#a87000' ),
+	'green' => array( __( 'Green', 'ikes-fast-site-search' ), '#a6e3a1', '#2e8b3d' ),
+	'blue'  => array( __( 'Blue', 'ikes-fast-site-search' ), '#a9d3ff', '#2a7dd4' ),
+	'pink'  => array( __( 'Pink', 'ikes-fast-site-search' ), '#ffb8d2', '#d6408a' ),
+);
 
 $most_posts = max( array( 1, ...array_column( $settings['types'], 'posts' ) ) );
 ?>
@@ -163,7 +196,7 @@ $most_posts = max( array( 1, ...array_column( $settings['types'], 'posts' ) ) );
 					<p class="fss-note"><?php esc_html_e( 'Your theme or another plugin decides this too, so less or more may be found.', 'ikes-fast-site-search' ); ?></p>
 				<?php endif; ?>
 				<?php if ( $settings['unknown_memberships'] ) : ?>
-					<p class="fss-note"><?php /* translators: 1: a plugin, or several, 2: a filter */ echo esc_html( sprintf( __( 'This plugin can’t tell which posts are protected with %1$s. So visitors still find them by any word of their text, as they would without it. A developer can change that with the filter %2$s.', 'ikes-fast-site-search' ), wp_sprintf( '%l', $settings['unknown_memberships'] ), 'ikes_fast_site_search_members_only' ) ); ?></p>
+					<p class="fss-note"><?php /* translators: 1: a plugin, or several, 2: a filter */ echo esc_html( sprintf( __( 'This plugin can’t tell which posts are protected with %1$s. So visitors still find them by any word of their text, as they would without it. A developer can change that with the filter %2$s. Until then, all results show your theme’s usual text.', 'ikes-fast-site-search' ), wp_sprintf( '%l', $settings['unknown_memberships'] ), 'ikes_fast_site_search_members_only' ) ); ?></p>
 				<?php endif; ?>
 				<div class="fss-types" data-types>
 					<?php foreach ( $settings['types'] as $content_type ) : ?>
@@ -180,7 +213,7 @@ $most_posts = max( array( 1, ...array_column( $settings['types'], 'posts' ) ) );
 
 			<section aria-labelledby="fss-rules" <?php $on( 'content' ); ?>>
 				<h2 id="fss-rules"><?php esc_html_e( 'What is left out', 'ikes-fast-site-search' ); ?></h2>
-				<p><?php esc_html_e( 'Visitors don’t find these. You still do, in the admin.', 'ikes-fast-site-search' ); ?></p>
+				<p><?php esc_html_e( 'Visitors won’t find these when they search. They stay on your site, and you still find them in the admin.', 'ikes-fast-site-search' ); ?></p>
 				<ul class="fss-rules" data-rules role="list">
 					<?php array_map( $show_rule, $settings['rules'] ); ?>
 					<li data-single>
@@ -189,7 +222,7 @@ $most_posts = max( array( 1, ...array_column( $settings['types'], 'posts' ) ) );
 							<?php if ( $settings['single'] ) : ?>
 								<button type="button" class="fss-quiet" data-show-single><?php esc_html_e( 'Show them', 'ikes-fast-site-search' ); ?></button>
 							<?php else : ?>
-								<span class="fss-more"><?php esc_html_e( 'Each one has a checkbox for it where you edit it.', 'ikes-fast-site-search' ); ?></span>
+								<span class="fss-more"><?php esc_html_e( 'To leave out just one, edit it and tick “Leave this out of the search”.', 'ikes-fast-site-search' ); ?></span>
 							<?php endif; ?>
 						</span>
 						<span class="fss-count"><?php echo esc_html( number_format_i18n( $settings['single'] ) ); ?></span>
@@ -200,9 +233,9 @@ $most_posts = max( array( 1, ...array_column( $settings['types'], 'posts' ) ) );
 					<div class="fss-builder" id="fss-builder" role="group" aria-label="<?php esc_attr_e( 'Leave something out', 'ikes-fast-site-search' ); ?>" hidden>
 						<div class="fss-sentence">
 							<select data-about aria-label="<?php esc_attr_e( 'What to leave out', 'ikes-fast-site-search' ); ?>">
-								<option value="terms"><?php esc_html_e( 'Everything in', 'ikes-fast-site-search' ); ?></option>
+								<option value="terms"><?php esc_html_e( 'Everything in a category or tag', 'ikes-fast-site-search' ); ?></option>
 								<option value="age"><?php esc_html_e( 'Everything older than', 'ikes-fast-site-search' ); ?></option>
-								<option value="pages"><?php esc_html_e( 'A page with all below it', 'ikes-fast-site-search' ); ?></option>
+								<option value="pages"><?php esc_html_e( 'A page and its subpages', 'ikes-fast-site-search' ); ?></option>
 							</select>
 							<input type="search" data-for="terms" data-narrow aria-label="<?php esc_attr_e( 'Find a category by its name', 'ikes-fast-site-search' ); ?>" placeholder="<?php esc_attr_e( 'Find by name', 'ikes-fast-site-search' ); ?>" autocomplete="off" spellcheck="false" hidden>
 							<select data-for="terms" data-choices aria-label="<?php esc_attr_e( 'Category', 'ikes-fast-site-search' ); ?>"></select>
@@ -218,14 +251,107 @@ $most_posts = max( array( 1, ...array_column( $settings['types'], 'posts' ) ) );
 								<?php endforeach; ?>
 							</select>
 							<input type="search" data-for="pages" data-narrow aria-label="<?php esc_attr_e( 'Find a page by its title', 'ikes-fast-site-search' ); ?>" placeholder="<?php esc_attr_e( 'Find by title', 'ikes-fast-site-search' ); ?>" autocomplete="off" spellcheck="false" hidden>
-							<select data-for="pages" data-choices aria-label="<?php esc_attr_e( 'Page', 'ikes-fast-site-search' ); ?>" hidden></select>
+							<select data-for="pages" data-choices aria-label="<?php esc_attr_e( 'Page', 'ikes-fast-site-search' ); ?>" aria-describedby="fss-subpages" hidden></select>
 						</div>
+						<p id="fss-subpages" data-for="pages" hidden><?php esc_html_e( 'Subpages are pages placed under another page, such as “Our team” under “About us”. If there are none, only the page itself is left out.', 'ikes-fast-site-search' ); ?></p>
 						<div class="fss-ends">
 							<p role="status" data-would></p>
 							<button type="button" class="fss-quiet" data-cancel-rule><?php esc_html_e( 'Cancel', 'ikes-fast-site-search' ); ?></button>
 							<button type="button" class="button" data-take-rule><?php esc_html_e( 'Leave out', 'ikes-fast-site-search' ); ?></button>
 						</div>
 					</div>
+				</div>
+			</section>
+
+			<section class="fss-wide" aria-labelledby="fss-marks" data-marks <?php $on( 'site' ); ?>>
+				<div class="fss-chosen">
+					<h2 id="fss-marks"><?php esc_html_e( 'Marked words', 'ikes-fast-site-search' ); ?></h2>
+					<p><?php esc_html_e( 'Results can show the part of the text that has the searched words, and mark them. So people see why each one was found.', 'ikes-fast-site-search' ); ?></p>
+					<label class="fss-check"><input type="checkbox" data-marks-on<?php checked( $settings['marks']['on'] ); ?>><span><?php esc_html_e( 'Mark the searched words in the results', 'ikes-fast-site-search' ); ?></span></label>
+					<div class="fss-marking" data-marking<?php echo $settings['marks']['on'] ? '' : ' hidden'; ?>>
+						<fieldset>
+							<legend class="screen-reader-text"><?php esc_html_e( 'How they are marked', 'ikes-fast-site-search' ); ?></legend>
+							<?php
+							$show_choices(
+								'fss-marks-look',
+								array(
+									'color' => __( 'Color behind the word', 'ikes-fast-site-search' ),
+									'line'  => __( 'Line under the word', 'ikes-fast-site-search' ),
+									'bold'  => __( 'Only bold', 'ikes-fast-site-search' ),
+								),
+								$settings['marks']['look']
+							);
+							?>
+						</fieldset>
+						<fieldset class="fss-colors" data-colors>
+							<legend><?php esc_html_e( 'Color', 'ikes-fast-site-search' ); ?></legend>
+							<?php
+							$show_color( 'auto', __( 'Automatic', 'ikes-fast-site-search' ), 'background:linear-gradient(135deg,#d3d3d3 50%,#3c3c3c 50%)' );
+
+							foreach ( $mark_colors as $name => $color ) {
+								$show_color( $name, $color[0], "--color:$color[1];--line:$color[2]", array( $color[1], $color[2] ) );
+							}
+
+							$show_color( 'own', __( 'Your own', 'ikes-fast-site-search' ), 'background:conic-gradient(#e5484d,#f2b233,#46a758,#3e63dd,#8e4ec6,#e5484d)' );
+							?>
+							<input type="color" value="#ffcf5c" list="fss-theme-colors" aria-label="<?php esc_attr_e( 'Your own color', 'ikes-fast-site-search' ); ?>" data-own-color hidden>
+							<datalist id="fss-theme-colors">
+								<?php foreach ( $settings['theme_colors'] as $color ) : ?>
+									<option value="<?php echo esc_attr( $color ); ?>"></option>
+								<?php endforeach; ?>
+							</datalist>
+						</fieldset>
+						<div class="fss-contrast">
+							<div role="status" data-contrast></div>
+							<button type="button" class="fss-quiet" data-better hidden><span class="fss-swatch" aria-hidden="true"></span><?php esc_html_e( 'Take a stronger one', 'ikes-fast-site-search' ); ?></button>
+						</div>
+					</div>
+					<fieldset data-passages aria-describedby="fss-passages-help">
+						<legend><?php esc_html_e( 'Text shown for each result', 'ikes-fast-site-search' ); ?></legend>
+						<?php
+						$show_choices(
+							'fss-marks-passage',
+							array(
+								'automatic' => __( 'Your excerpt, if you wrote one', 'ikes-fast-site-search' ),
+								'always'    => __( 'The part of the text with the searched words', 'ikes-fast-site-search' ),
+								'never'     => __( 'Your theme’s usual text', 'ikes-fast-site-search' ),
+							),
+							$settings['marks']['passage'],
+							array(
+								'automatic' => __( 'An excerpt is a short summary that you can add when you edit a post. Posts without one show the part of their text with the searched words.', 'ikes-fast-site-search' ),
+								'always'    => __( 'It is shown instead of your excerpt, unless your excerpt already has one of the words.', 'ikes-fast-site-search' ),
+								'never'     => __( 'Often your excerpt or the first lines of the post, even if the searched words are not in them.', 'ikes-fast-site-search' ),
+							)
+						);
+						?>
+					</fieldset>
+					<?php if ( $settings['unknown_memberships'] ) : ?>
+						<p class="fss-note"><?php /* translators: %s: a plugin, or several */ echo esc_html( sprintf( __( 'For now, all results show your theme’s usual text, whatever you choose here. This plugin can’t tell which posts are protected with %s.', 'ikes-fast-site-search' ), wp_sprintf( '%l', $settings['unknown_memberships'] ) ) ); ?></p>
+					<?php endif; ?>
+					<p id="fss-passages-help"><?php esc_html_e( 'Do you hide posts from some visitors with your own code? Then choose your theme’s usual text. This plugin can’t notice such code, so the results could show a part of a hidden post.', 'ikes-fast-site-search' ); ?></p>
+				</div>
+				<div class="fss-shown">
+					<p id="fss-shown" data-shown-title><?php esc_html_e( 'Your own results', 'ikes-fast-site-search' ); ?></p>
+					<div class="fss-page" data-shown></div>
+					<div class="fss-page fss-example" data-example hidden>
+						<?php foreach ( array( 'light', 'dark' ) as $theme ) : ?>
+							<div data-theme="<?php echo esc_attr( $theme ); ?>">
+								<strong><?php esc_html_e( 'How to dry a tent', 'ikes-fast-site-search' ); ?></strong>
+								<?php
+								/* translators: %1$s and %2$s are put around the word that somebody has searched for */
+								echo wp_kses( sprintf( __( 'Never pack it away wet. Hang the %1$stent%2$s over a rope for a day, and brush off the sand when it is dry.', 'ikes-fast-site-search' ), '<mark class="ikes-fast-site-search-mark">', '</mark>' ), array( 'mark' => array( 'class' => true ) ) );
+								?>
+							</div>
+						<?php endforeach; ?>
+					</div>
+					<p role="status" data-shown-note hidden></p>
+					<p data-whole-texts hidden>
+						<?php
+						echo wp_is_block_theme()
+							? esc_html__( 'Your theme shows the whole text of each result. To show short ones, open Appearance → Editor → Templates → Search Results, and put the block “Excerpt” in place of the block “Content”.', 'ikes-fast-site-search' )
+							: esc_html__( 'Your theme shows the whole text of each result. Many themes have a setting for short ones, called excerpts, under Appearance → Customize.', 'ikes-fast-site-search' );
+						?>
+					</p>
 				</div>
 			</section>
 
@@ -242,7 +368,7 @@ $most_posts = max( array( 1, ...array_column( $settings['types'], 'posts' ) ) );
 			</div>
 		</form>
 
-		<aside class="fss-preview" data-preview aria-labelledby="fss-preview-label">
+		<aside class="fss-preview" data-preview aria-labelledby="fss-preview-label" <?php $on( 'ranking', 'content' ); ?>>
 			<form role="search" autocomplete="off">
 				<label for="fss-search" id="fss-preview-label"><?php esc_html_e( 'Try a search', 'ikes-fast-site-search' ); ?></label>
 				<input type="search" id="fss-search" value="<?php echo esc_attr( $settings['search'] ); ?>" autocomplete="off" spellcheck="false" enterkeyhint="search">

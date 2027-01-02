@@ -19,9 +19,11 @@ use IkesFastSiteSearch\Indexing\Domain\IndexStates;
 use IkesFastSiteSearch\Indexing\Domain\Storage;
 use IkesFastSiteSearch\Indexing\Infrastructure\AddedFields;
 use IkesFastSiteSearch\Indexing\Infrastructure\ChangeNotes;
+use IkesFastSiteSearch\Indexing\Infrastructure\HiddenBlocks;
 use IkesFastSiteSearch\Indexing\Infrastructure\MembersOnly;
 use IkesFastSiteSearch\Indexing\Infrastructure\OptionIndexStates;
 use IkesFastSiteSearch\Indexing\Infrastructure\OptionSelections;
+use IkesFastSiteSearch\Indexing\Infrastructure\PageBuilders;
 use IkesFastSiteSearch\Indexing\Infrastructure\PrintedNames;
 use IkesFastSiteSearch\Indexing\Infrastructure\Tables;
 use IkesFastSiteSearch\Indexing\Infrastructure\WordPressCorpus;
@@ -42,6 +44,7 @@ use IkesFastSiteSearch\Shared\Infrastructure\Lock;
 use IkesFastSiteSearch\Shared\Infrastructure\RiskyWork;
 use Throwable;
 use WeakMap;
+use WP_Post;
 use wpdb;
 
 /**
@@ -168,6 +171,51 @@ final class IndexingModule {
 	 */
 	public function has_membership_protection(): bool {
 		return MembersOnly::is_active();
+	}
+
+	/**
+	 * Asks the membership plugins themselves, because the index may not have heard of a new rule yet.
+	 *
+	 * @param list<int> $post_ids
+	 *
+	 * @return list<int> Those of them that only members may read, or all of them when nobody can tell.
+	 */
+	public function members_only_among( array $post_ids ): array {
+		if ( MembersOnly::unknown_here() ) {
+			return $post_ids;
+		}
+
+		if ( ! MembersOnly::is_active() ) {
+			return array();
+		}
+
+		try {
+			return ( new MembersOnly( $this->database(), $GLOBALS['wpdb'] ) )->among( $post_ids );
+		} catch ( DatabaseError ) {
+			return $post_ids;
+		}
+	}
+
+	/**
+	 * Whether a part of a post may be kept from some visitors that WordPress still puts into its excerpts.
+	 */
+	public function may_hide_parts_of( WP_Post $post ): bool {
+		return HiddenBlocks::may_surround_text_in( $post->post_content );
+	}
+
+	/**
+	 * Elementor lets WordPress make excerpts from a text that has all parts of its layout, also those that only some people see.
+	 *
+	 * @param list<int> $post_ids
+	 *
+	 * @return list<int> Those of them of which an excerpt may show such a part, or all of them when nobody can tell.
+	 */
+	public function with_hidden_parts_among( array $post_ids ): array {
+		try {
+			return ( new PageBuilders( $this->read_database(), $GLOBALS['wpdb'], PageBuilders::hiders() ) )->shown_in_excerpts_among( $post_ids );
+		} catch ( DatabaseError ) {
+			return $post_ids;
+		}
 	}
 
 	/**

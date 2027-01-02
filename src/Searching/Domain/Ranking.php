@@ -53,6 +53,26 @@ final readonly class Ranking {
 		return $corrections;
 	}
 
+	/**
+	 * What to look for in a text to show why a post was found. A word that a post can do without is not among them.
+	 *
+	 * @return list<list<string>> For each word its patterns, and the word first that says most about a post. See Reading.
+	 */
+	public function patterns(): array {
+		$rarities = array_slice( $this->rarities, 0, $this->needed );
+		$patterns = array();
+		arsort( $rarities );
+
+		foreach ( array_keys( $rarities ) as $i ) {
+			$of_word = $this->clauses[ $i ]->patterns();
+
+			// Somebody may have typed the same word twice.
+			$patterns[ implode( ' ', $of_word ) ] = $of_word;
+		}
+
+		return array_values( $patterns );
+	}
+
 	public function total(): int {
 		return $this->exact_total ?? count( $this->scores );
 	}

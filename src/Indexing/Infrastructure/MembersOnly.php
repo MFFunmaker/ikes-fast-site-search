@@ -2,14 +2,20 @@
 
 namespace IkesFastSiteSearch\Indexing\Infrastructure;
 
+use IkesFastSiteSearch\Indexing\Infrastructure\Membership\AdvancedAccessManager;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\ContentControl;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\Groups;
+use IkesFastSiteSearch\Indexing\Infrastructure\Membership\Jetpack;
+use IkesFastSiteSearch\Indexing\Infrastructure\Membership\Kit;
+use IkesFastSiteSearch\Indexing\Infrastructure\Membership\LifterLms;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\Members;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\MembershipPlugin;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\PaidMemberSubscriptions;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\PaidMembershipsPro;
+use IkesFastSiteSearch\Indexing\Infrastructure\Membership\ProfileBuilder;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\ProfilePress;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\RestrictContent;
+use IkesFastSiteSearch\Indexing\Infrastructure\Membership\S2Member;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\SimpleMembership;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\UltimateMember;
 use IkesFastSiteSearch\Indexing\Infrastructure\Membership\UserAccessManager;
@@ -36,27 +42,44 @@ final readonly class MembersOnly {
 
 	/** The plugins that it knows, by a function or class that is there when the plugin is turned on. */
 	private const array KNOWN = array(
-		'members_can_user_view_post'               => Members::class,
-		'UM'                                       => UltimateMember::class,
-		'pmpro_has_membership_access'              => PaidMembershipsPro::class,
-		'SwpmProtection'                           => SimpleMembership::class,
-		'wpmem_is_blocked'                         => WpMembers::class,
-		'rcp_user_can_access'                      => RestrictContent::class,
+		'members_can_user_view_post'                  => Members::class,
+		'UM'                                          => UltimateMember::class,
+		'pmpro_has_membership_access'                 => PaidMembershipsPro::class,
+		'SwpmProtection'                              => SimpleMembership::class,
+		'wpmem_is_blocked'                            => WpMembers::class,
+		'rcp_user_can_access'                         => RestrictContent::class,
 		// The old version of Restrict Content, which the new one still has in it.
-		'rcMetaDisplayNone'                        => RestrictContent::class,
-		'Groups_Post_Access'                       => Groups::class,
-		'pms_is_post_restricted'                   => PaidMemberSubscriptions::class,
-		'ProfilePress\Core\ContentProtection\Init' => ProfilePress::class,
-		'ContentControl\post_record_is_restricted' => ContentControl::class,
-		'initUam'                                  => UserAccessManager::class,
+		'rcMetaDisplayNone'                           => RestrictContent::class,
+		'Groups_Post_Access'                          => Groups::class,
+		'pms_is_post_restricted'                      => PaidMemberSubscriptions::class,
+		'ProfilePress\Core\ContentProtection\Init'    => ProfilePress::class,
+		'ContentControl\post_record_is_restricted'    => ContentControl::class,
+		'initUam'                                     => UserAccessManager::class,
+		'wppb_content_restriction_is_post_restricted' => ProfileBuilder::class,
+		'llms_is_post_restricted_by_membership'       => LifterLms::class,
+		'is_permitted_by_s2member'                    => S2Member::class,
+		'AAM_Framework_Utility_AccessLevels'          => AdvancedAccessManager::class,
+		'WP_ConvertKit'                               => Kit::class,
+		// Only when its newsletter is turned on.
+		'jetpack_subscriptions_load'                  => Jetpack::class,
 	);
 
 	/** These keep posts for members too, but it can't tell which ones. By their folders. */
 	private const array UNKNOWN = array(
+		'contentprotector'        => 'ContentProtector',
 		'memberful-wp'            => 'Memberful',
 		'memberpress'             => 'MemberPress',
-		's2member'                => 's2Member',
+		'patreon-connect'         => 'Patreon WordPress',
+		'restrict-user-access'    => 'Restrict User Access',
 		'woocommerce-memberships' => 'WooCommerce Memberships',
+		'wp-fusion'               => 'WP Fusion',
+		'wp-fusion-lite'          => 'WP Fusion Lite',
+	);
+
+	/** Of these it knows only newer versions. By their folders: the one of KNOWN, the name, and the first version that has it. */
+	private const array KNOWN_SINCE = array(
+		'advanced-access-manager' => array( 'AAM_Framework_Utility_AccessLevels', 'Advanced Access Manager', '7.0' ),
+		'content-control'         => array( 'ContentControl\post_record_is_restricted', 'Content Control', '2.7.5' ),
 	);
 
 	/** @var list<MembershipPlugin> */
@@ -83,8 +106,14 @@ final readonly class MembersOnly {
 		}
 
 		$active = array( ...(array) get_option( 'active_plugins' ), ...( is_multisite() ? array_keys( (array) get_site_option( 'active_sitewide_plugins' ) ) : array() ) );
+		$here   = array_flip( array_map( dirname( ... ), array_filter( $active, is_string( ... ) ) ) );
+		$old    = array_filter( array_intersect_key( self::KNOWN_SINCE, $here ), fn ( array $plugin ) => ! self::is_here( $plugin[0] ) );
 
-		return array_values( array_intersect_key( self::UNKNOWN, array_flip( array_map( dirname( ... ), array_filter( $active, is_string( ... ) ) ) ) ) );
+		return array(
+			...array_values( array_intersect_key( self::UNKNOWN, $here ) ),
+			/* translators: 1: a plugin, 2: a version, such as "7.0" */
+			...array_values( array_map( fn ( array $plugin ) => sprintf( __( '%1$s before version %2$s', 'ikes-fast-site-search' ), $plugin[1], $plugin[2] ), $old ) ),
+		);
 	}
 
 	/**
@@ -115,7 +144,8 @@ final readonly class MembersOnly {
 		$cookies     = $_COOKIE;
 		$request     = $_REQUEST; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Temporarily saved and cleared to evaluate anonymous visibility.
 		$has_header  = array_key_exists( 'HTTP_COOKIE', $_SERVER );
-		$http_cookie = $has_header ? $_SERVER['HTTP_COOKIE'] : null;
+		$http_cookie = $has_header ? $_SERVER['HTTP_COOKIE'] : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Only kept, to be put back as it was.
+		$running     = $GLOBALS['wp_current_filter'];
 		$query       = new WP_Query();
 		$page        = self::show_page( $query, $query, null );
 		$found       = array();
@@ -135,6 +165,9 @@ final readonly class MembersOnly {
 				}
 			}
 		} finally {
+			// A filter that ends with an error stays on this list, and then the rest of the page would think that others still run.
+			$GLOBALS['wp_current_filter'] = $running; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- It is put back.
+
 			$_COOKIE  = $cookies;
 			$_REQUEST = $request;
 
@@ -198,7 +231,8 @@ final readonly class MembersOnly {
 		 * author, which everybody sees, so nobody finds them by a word of their text. Nobody is logged in while this is
 		 * asked and no page is shown, whoever saves a post and wherever.
 		 *
-		 * Answer in every request, because any of them may work on the index. When your answer changes, do_action(
+		 * Answer in every request, because any of them may work on the index, and because a page of results asks before it shows
+		 * the passages where the searched words stand. When your answer changes, do_action(
 		 * 'ikes_fast_site_search_reindex', $post_ids ) has the posts read again soon. Without it that takes up to an hour.
 		 *
 		 * @param list<int> $members_only The posts that a membership plugin keeps for its members, if it is one that this
@@ -234,6 +268,13 @@ final readonly class MembersOnly {
 	 * @return list<class-string<MembershipPlugin>>
 	 */
 	private static function known_here(): array {
-		return array_values( array_unique( array_filter( self::KNOWN, fn ( string $sign ) => function_exists( $sign ) || class_exists( $sign, false ), ARRAY_FILTER_USE_KEY ) ) );
+		return array_values( array_unique( array_filter( self::KNOWN, self::is_here( ... ), ARRAY_FILTER_USE_KEY ) ) );
+	}
+
+	/**
+	 * @param string $sign A function or a class.
+	 */
+	private static function is_here( string $sign ): bool {
+		return function_exists( $sign ) || class_exists( $sign, false );
 	}
 }

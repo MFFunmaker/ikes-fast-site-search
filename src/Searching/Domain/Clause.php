@@ -60,6 +60,13 @@ final readonly class Clause {
 	}
 
 	/**
+	 * @return list<string> What to look for in a text to show where it meets this. See Reading.
+	 */
+	public function patterns(): array {
+		return array_values( array_unique( array_merge( ...array_map( fn ( Reading $reading ) => $reading->patterns( $this->word ), $this->readings ) ) ) );
+	}
+
+	/**
 	 * @return list<string> What was probably meant, when the word is misspelled.
 	 */
 	public function corrections(): array {

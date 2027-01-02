@@ -2,8 +2,8 @@
 
 namespace IkesFastSiteSearch\Indexing\Infrastructure;
 
+use Closure;
 use IkesFastSiteSearch\Indexing\Application\Contracts\Field;
-use WP_Block_Type_Registry;
 
 /**
  * Gets from the fields of posts the words that a visitor sees who is not logged in.
@@ -29,46 +29,6 @@ final readonly class ShownText {
 	/** Bytes of a post as it is stored. One with more may need more time or memory than PHP has, so only the background reads it. */
 	public const int LONG = 200_000;
 
-	/** Settings of blocks that keep nobody from seeing them. */
-	private const array HARMLESS = array(
-		'align'             => true,
-		'alt'               => true,
-		'aspectRatio'       => true,
-		'backgroundColor'   => true,
-		'borderColor'       => true,
-		'categories'        => true,
-		'columns'           => true,
-		'dimRatio'          => true,
-		'dropCap'           => true,
-		'fontFamily'        => true,
-		'fontSize'          => true,
-		'gradient'          => true,
-		'height'            => true,
-		'id'                => true,
-		'isStackedOnMobile' => true,
-		'layout'            => true,
-		'level'             => true,
-		'linkDestination'   => true,
-		'linkTo'            => true,
-		'mediaId'           => true,
-		'mediaLink'         => true,
-		'mediaType'         => true,
-		'metadata'          => true,
-		'minHeight'         => true,
-		'name'              => true,
-		'ordered'           => true,
-		'overlayColor'      => true,
-		'patternName'       => true,
-		'sizeSlug'          => true,
-		'style'             => true,
-		'tagName'           => true,
-		'textAlign'         => true,
-		'textColor'         => true,
-		'url'               => true,
-		'verticalAlignment' => true,
-		'width'             => true,
-	);
-
 	private PostText $stored;
 
 	private PostText $printed;
@@ -88,13 +48,22 @@ final readonly class ShownText {
 	}
 
 	/**
-	 * @param array<int, array<string, scalar>> $posts HTML or plain text by post ID and field name.
+	 * @param array<int, array<string, scalar>>     $posts HTML or plain text by post ID and field name.
+	 * @param array<int, Closure(string): string>   $built By post ID, what makes of the content of a page builder's post what visitors see
+	 *     of it.
 	 *
 	 * @return iterable<int, array{array<string, string>, bool}> By post ID: plain text by field name, and whether that is all
 	 *     of it.
 	 */
-	public function of( array $posts ): iterable {
-		$unfinished = array_filter( array_map( $this->with_more( ... ), $posts ) );
+	public function of( array $posts, array $built = array() ): iterable {
+		$built      = array_filter( $built, fn ( int $post_id ) => isset( $posts[ $post_id ][ Field::CONTENT ] ), ARRAY_FILTER_USE_KEY );
+		$unfinished = array_map( $this->with_more( ... ), $posts );
+
+		foreach ( array_keys( $built ) as $post_id ) {
+			$unfinished[ $post_id ][ Field::CONTENT ] = (string) $posts[ $post_id ][ Field::CONTENT ];
+		}
+
+		$unfinished = array_filter( $unfinished );
 		$long       = array_filter( $posts, fn ( array $fields ) => array_sum( array_map( strlen( ... ), $fields ) ) > self::LONG );
 		// Those that may end PHP, in the order of the posts, and whether they are printed.
 		$risky  = array_fill_keys( array_keys( $unfinished ), true ) + array_fill_keys( array_keys( $long ), false );
@@ -116,10 +85,15 @@ final readonly class ShownText {
 					$html   = array();
 				}
 
-				$printed = $html ? $this->printer?->print( $post_id, $html ) : null;
+				$printed = $html ? $this->printer?->print( $post_id, $html, $built[ $post_id ] ?? null ) : null;
 
 				foreach ( $fields as $name => $value ) {
-					$fields[ $name ] = isset( $html[ $name ] ) ? $this->text( $html[ $name ], $printed[ $name ] ?? null ) : $this->stored->of( (string) $value );
+					$fields[ $name ] = match ( true ) {
+						! isset( $html[ $name ] ) => $this->stored->of( (string) $value ),
+						// Nothing in the content says which parts of it are hidden.
+						$name === Field::CONTENT && isset( $built[ $post_id ] ) => $this->printed->of( $printed[ $name ] ?? null ),
+						default => $this->text( $html[ $name ], $printed[ $name ] ?? null ),
+					};
 				}
 
 				yield $post_id => array( self::shortened( $fields ), $this->printer !== null || ! isset( $risky[ $post_id ] ) );
@@ -222,21 +196,7 @@ final readonly class ShownText {
 		$html = '';
 
 		foreach ( $blocks as $block ) {
-			$name     = (string) $block['blockName'];
-			$settings = (array) $block['attrs'];
-			$all      = $settings + (array) ( $settings['metadata'] ?? array() );
-			// What stands between two blocks has no name.
-			$is_of_a_plugin = $name !== '' && ! PrintedNames::is_stored( $name );
-
-			if ( isset( $all['bindings'] ) || isset( $all['blockVisibility'] ) || ( $this->hides_blocks && ( $is_of_a_plugin || array_diff_key( $all, self::HARMLESS ) ) ) ) {
-				$html .= self::tags_in( $block, $names );
-				continue;
-			}
-
-			$type = WP_Block_Type_Registry::get_instance()->get_registered( $name );
-
-			// Such a block may show what is inside of it to some visitors only. Some plugins don't tell the admin that they have one.
-			if ( $is_of_a_plugin && ( $type ? $type->is_dynamic() : is_admin() ) ) {
+			if ( HiddenBlocks::may_hide( $block, $this->hides_blocks ) ) {
 				$html .= self::tags_in( $block, $names );
 				continue;
 			}

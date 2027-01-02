@@ -4,6 +4,7 @@ namespace IkesFastSiteSearch\Searching\WordPress;
 
 use IkesFastSiteSearch\Indexing\Application\Contracts\Field;
 use IkesFastSiteSearch\Searching\Domain\Engine;
+use IkesFastSiteSearch\Searching\Domain\SearchedWords;
 use WP_Query;
 
 /**
@@ -51,6 +52,9 @@ final class WordPressSearch {
 
 	/** What the index has found instead of misspelled words. */
 	public ?Corrections $corrections = null;
+
+	/** What the index has looked for. Null when somebody else has found the posts. */
+	public ?SearchedWords $words = null;
 
 	/** Memoized SQL conditions with string literals and comments emptied. */
 	private ?string $stripped = null;

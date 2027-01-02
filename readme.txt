@@ -16,6 +16,7 @@ WordPress looks through every post for the exact letters that a visitor typed. P
 
 * **The best posts come first.** Each word counts for more in a title than in a text, and for more when few posts have it.
 * **Typos are forgiven.** "remingtno" finds "remington", if your site has that word. A line above the results says which word was used: "Showing results for remington".
+* **The results show why a post was found.** Each one shows the passage where the words stand, with the words marked in a gray that suits the color of your theme's text. An excerpt that you have written yourself stays, and the words are marked there too. So they are in a theme that shows whole texts.
 * **Other forms of a word are found**, in English: "hunting" also finds "hunt".
 * **The last word may be unfinished**, so "remi" finds "remington".
 * **More is searched:** categories, tags and other public taxonomies, excerpts, authors' names and product codes (SKUs), besides titles and texts.
@@ -24,7 +25,7 @@ WordPress looks through every post for the exact letters that a visitor typed. P
 
 It works as soon as it is active. Your theme's search form, results page and filters go on working, because the plugin answers WordPress's own searches. If something is ever wrong with the index, WordPress answers instead.
 
-Everything stays in your own database. The plugin sends nothing anywhere, and adds no scripts or styles to your pages.
+Everything stays in your own database. The plugin sends nothing anywhere and adds no scripts to your pages. The only style that it adds is a few lines for the marked words, on a page of results that has some.
 
 = Set it your way =
 
@@ -33,8 +34,10 @@ Under Settings > Fast Site Search you choose:
 * how much a word counts in the title, the text, each category or tag, the author and so on, or that a place isn't searched at all;
 * synonyms, so that whoever types "sofa" finds "couch" too;
 * which kinds of content visitors can find;
-* what is left out: everything in a category, everything older than some years, or a page with all the pages below it. Each of these says how many items visitors won't find. A single post, page or product has a checkbox for it where you edit it, also in quick edit and bulk edit;
-* which custom fields are searched as well. Each one is listed with what is in it, so you don't have to know its name in the database.
+* what is left out: everything in a category, everything older than some years, or a page with its subpages. Each of these says how many items visitors won't find. A single post, page or product has a checkbox for it where you edit it, also in quick edit and bulk edit;
+* which custom fields are searched as well. Each one is listed with what is in it, so you don't have to know its name in the database;
+* how the searched words are marked: with a color, a line or just bold, or not at all. You see it on your own page of results, with a warning when it's hard to read;
+* which text each result shows: your excerpt, the part of the text with these words, or your theme's usual text.
 
 Next to that you try a search on your own site. It shows the results that visitors would get, why each one is found, and how far it moves up or down. They move along while you drag a slider. Nothing changes for visitors until you save, and until then you can undo each change.
 
@@ -67,6 +70,7 @@ These work at once:
 * `ikes_fast_site_search_synonyms`: what else to look for when a word is typed.
 * `ikes_fast_site_search_corrects`: whether typos are corrected.
 * `ikes_fast_site_search_notice`: what stands above the results when a typo was corrected.
+* `ikes_fast_site_search_shows_passage`: whether a result shows the passage with the searched words, or the excerpt that your theme would show.
 * `ikes_fast_site_search_answers`: whether the index answers a search or WordPress does.
 * `ikes_fast_site_search_cache_query`: whether the results of a search are kept for a while, on a site with an object cache such as Redis.
 
@@ -149,6 +153,18 @@ This removes it, and typos are still corrected:
 
 `add_filter( 'ikes_fast_site_search_notice', '__return_empty_string' );`
 
+= Why are no words marked in some results? =
+
+Then none of them is in the text that is shown there. The post may have been found by its title, by a category or by a custom field, and then you see the excerpt that your theme always shows. Words in synced patterns, shortcodes and blocks of other plugins are found too, and so are those behind "Read more", but WordPress leaves all of these out of excerpts.
+
+A post with a part that may be hidden from some people, such as a group of blocks for members, shows the excerpt that your theme always shows, too. So does a post whose layout comes from blocks of another plugin, such as the rows of Kadence Blocks, because that plugin may hide each of them. And so does a page made with Elementor that has a widget of another plugin in it, because such a widget may show a template with a part for members.
+
+If you use a membership plugin that this one can't ask, all results show the excerpt of your theme. These plugins are named under "Can a search give away what only members may read?", and the settings page tells you too.
+
+Some themes show the whole text of each result, as WordPress's own Twenty Twenty-Five does. The words are marked there, but not in forms, buttons and code. If your theme shows only titles, nothing changes. Nothing is marked in results that WordPress finds itself, such as those for a "quoted phrase", and in lists that another plugin makes.
+
+A few themes take the results out of WordPress's list themselves and don't use its loop, the one with `the_post()`. Then you see the theme's own excerpts, and nothing is marked. Only the author of the theme can change that.
+
 = Is the text of synced patterns, tables and shortcodes found? =
 
 Yes, in the posts that show it, as somebody reads it who is not logged in. When a synced pattern or a table of TablePress changes, the posts with it are read again. Of what one post shows this way, about the first million characters are found, which is enough for a table with 10,000 rows of eight columns.
@@ -169,20 +185,22 @@ Visitors don't find these in any search that WordPress or this plugin answers. W
 
 = Can a search give away what only members may read? =
 
-Not with these plugins: Members, Ultimate Member, Paid Memberships Pro, Simple Membership, WP-Members, Restrict Content (now Kadence Memberships), Groups, Paid Member Subscriptions, ProfilePress, Content Control and User Access Manager. When you protect a post or open it again, the index follows soon, also when you do that for a whole category. It has to read these posts again first, in the background. For thousands of posts that takes minutes, and until then a search still finds the words of their texts.
+Not with these plugins: Members, Ultimate Member, Paid Memberships Pro, Simple Membership, WP-Members, Restrict Content (now Kadence Memberships), Groups, Paid Member Subscriptions, ProfilePress, Content Control from version 2.7.5 on, User Access Manager, Profile Builder, LifterLMS, s2Member, Advanced Access Manager from version 7 on, and the posts that Jetpack and Kit keep for subscribers. The results show no passage of such a post, only what your theme shows anyway. The same goes for a post of which only a part is for members, if that part is a group of blocks, columns or a list, or a part of a page made with Elementor. When you protect a post or open it again, the index follows soon, also when you do that for a whole category. It has to read these posts again first, in the background. For thousands of posts that takes minutes, and until then a search still finds the words of their texts.
 
 WordPress itself answers some searches, such as those with "quotes", and all of them until the first index is ready. With one of these plugins it then only looks at the titles of the posts for members. Of a kind of content that is not in the index nobody has asked which posts are for members, so there it only looks at titles too. Before the first index is ready, that is so for every post.
 
 When your theme or another plugin searches on its own, past this one, it still looks into the whole text, as it does without this plugin. A live search that shows results while somebody types may do that.
 
-If a shortcode or a block keeps only a part of a post for members, the index doesn't have that part. But where WordPress itself answers, it finds the words of that part too.
+If a shortcode or a block keeps only a part of a post for members, the index doesn't have that part. The same goes for a part of a page made with Elementor, Beaver Builder or Page Builder by SiteOrigin that only some people see. But where WordPress itself answers, it finds the words of that part too. Elementor also keeps the text of all parts for excerpts, so the excerpt that your theme shows can have such a part in it, with or without this plugin.
 
-MemberPress, WooCommerce Memberships, s2Member and Memberful are not supported, and Restrict Content Pro has not been tried. With these, or with rules of your own, say which posts are for members. This is for all posts in a category:
+MemberPress, WooCommerce Memberships, Memberful, Restrict User Access, WP Fusion, Patreon WordPress and ContentProtector are not supported, and Restrict Content Pro has not been tried. With these, or with rules of your own, say which posts are for members. This is for all posts in a category:
 
 `add_filter( 'ikes_fast_site_search_members_only', fn ( $members_only, $post_ids ) => array(
 	...$members_only,
 	...array_filter( $post_ids, fn ( $post_id ) => has_category( 'members', $post_id ) ),
 ), 10, 2 );`
+
+Without such code, a search finds these posts by the words of their texts. Next to one of these plugins no result shows a passage then, also none of your other posts. Nobody can notice rules of your own, so with those choose "Your theme's usual text" under Settings > Fast Site Search > On your site. Then the results show only what your theme shows anyway.
 
 = A post is not found. Why? =
 
