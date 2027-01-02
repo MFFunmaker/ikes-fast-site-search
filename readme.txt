@@ -157,7 +157,9 @@ This removes it, and typos are still corrected:
 
 Then none of them is in the text that is shown there. The post may have been found by its title, by a category or by a custom field, and then you see the excerpt that your theme always shows. Words in synced patterns, shortcodes and blocks of other plugins are found too, and so are those behind "Read more", but WordPress leaves all of these out of excerpts.
 
-A post with a part that may be hidden from some people, such as a group of blocks for members, shows the excerpt that your theme always shows, too. So does a post whose layout comes from blocks of another plugin, such as the rows of Kadence Blocks, because that plugin may hide each of them.
+A post with a part that may be hidden from some people, such as a group of blocks for members, shows the excerpt that your theme always shows, too. So does a post whose layout comes from blocks of another plugin, such as the rows of Kadence Blocks, because that plugin may hide each of them. And so does a page made with Elementor that has a widget of another plugin in it, because such a widget may show a template with a part for members.
+
+If you use a membership plugin that this one can't ask, all results show the excerpt of your theme. These plugins are named under "Can a search give away what only members may read?", and the settings page tells you too.
 
 Some themes show the whole text of each result, as WordPress's own Twenty Twenty-Five does. The words are marked there, but not in forms, buttons and code. If your theme shows only titles, nothing changes. Nothing is marked in results that WordPress finds itself, such as those for a "quoted phrase", and in lists that another plugin makes.
 
@@ -183,7 +185,7 @@ Visitors don't find these in any search that WordPress or this plugin answers. W
 
 = Can a search give away what only members may read? =
 
-Not with these plugins: Members, Ultimate Member, Paid Memberships Pro, Simple Membership, WP-Members, Restrict Content (now Kadence Memberships), Groups, Paid Member Subscriptions, ProfilePress, Content Control, User Access Manager, Profile Builder, LifterLMS, s2Member, Advanced Access Manager from version 7 on, and the posts that Jetpack and Kit keep for subscribers. The results show no passage of such a post, only what your theme shows anyway. The same goes for a post of which only a part is for members, if that part is a group of blocks, columns or a list, or a part of a page made with Elementor. When you protect a post or open it again, the index follows soon, also when you do that for a whole category. It has to read these posts again first, in the background. For thousands of posts that takes minutes, and until then a search still finds the words of their texts.
+Not with these plugins: Members, Ultimate Member, Paid Memberships Pro, Simple Membership, WP-Members, Restrict Content (now Kadence Memberships), Groups, Paid Member Subscriptions, ProfilePress, Content Control from version 2.7.5 on, User Access Manager, Profile Builder, LifterLMS, s2Member, Advanced Access Manager from version 7 on, and the posts that Jetpack and Kit keep for subscribers. The results show no passage of such a post, only what your theme shows anyway. The same goes for a post of which only a part is for members, if that part is a group of blocks, columns or a list, or a part of a page made with Elementor. When you protect a post or open it again, the index follows soon, also when you do that for a whole category. It has to read these posts again first, in the background. For thousands of posts that takes minutes, and until then a search still finds the words of their texts.
 
 WordPress itself answers some searches, such as those with "quotes", and all of them until the first index is ready. With one of these plugins it then only looks at the titles of the posts for members. Of a kind of content that is not in the index nobody has asked which posts are for members, so there it only looks at titles too. Before the first index is ready, that is so for every post.
 
@@ -198,7 +200,7 @@ MemberPress, WooCommerce Memberships, Memberful, Restrict User Access, WP Fusion
 	...array_filter( $post_ids, fn ( $post_id ) => has_category( 'members', $post_id ) ),
 ), 10, 2 );`
 
-Without such code, choose "The excerpt your theme shows" under Settings > Fast Site Search > On your site. Then no result shows a passage of these posts, but a search still finds them by the words of their texts.
+Without such code, a search finds these posts by the words of their texts. Next to one of these plugins no result shows a passage then, also none of your other posts. Nobody can notice rules of your own, so with those choose "The excerpt your theme shows" under Settings > Fast Site Search > On your site. Then the results show only what your theme shows anyway.
 
 = A post is not found. Why? =
 
